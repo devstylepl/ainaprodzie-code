@@ -51,7 +51,9 @@ services:
     healthcheck:
       test: ['CMD', 'python3', '-c', "import urllib.request; urllib.request.urlopen('http://localhost:4000/health/readiness')"]
       interval: 10s
-      start_period: 40s
+      # A first start runs LiteLLM's database migrations, about 90 s on a slow machine. A start marked unhealthy keeps
+      # litellm-app-key from ever starting, and the app's key is then unknown (401).
+      start_period: 180s
   # Creates the app's virtual key in LiteLLM, or updates it, from litellm/app_key.py, then idles (chat ADR 0002). The
   # app calls LiteLLM with that key, never with the master key above.
   litellm-app-key:

@@ -31,6 +31,11 @@ record Ticket(UUID id, long number, long version, UUID authorId, String title, S
 				assignee, resolution, firstResponseAt, closedAt);
 	}
 
+	Ticket withAssignment(@Nullable NamedRef team, @Nullable NamedRef assignee) {
+		return new Ticket(id, number, version, authorId, title, description, status, priority, category, team,
+				assignee, resolution, firstResponseAt, closedAt);
+	}
+
 	/// A `null` resolution keeps the stored one. A ticket closed before keeps its closing time.
 	Ticket closed(@Nullable String resolution, Instant now) {
 		return new Ticket(id, number, version, authorId, title, description, TicketStatus.CLOSED, priority, category,

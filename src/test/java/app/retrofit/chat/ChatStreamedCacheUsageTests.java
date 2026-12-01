@@ -64,7 +64,7 @@ class ChatStreamedCacheUsageTests extends RandomPortContext {
 
 	@BeforeEach
 	void forgetEarlierCalls() {
-		settings.change(new ChatSettingsChange(true, false, true, true, "chat-gemini", null, null));
+		settings.change(new ChatSettingsChange(true, false, true, true, "chat-gemini", null, null, null));
 		tracerProvider.forceFlush().join(5, TimeUnit.SECONDS);
 		exported.reset();
 		modelRequests.reset();
@@ -137,7 +137,7 @@ class ChatStreamedCacheUsageTests extends RandomPortContext {
 	/// a second time: no token counts, cache ones included, and no model name Phoenix could price (chat ADR 0016).
 	@Test
 	void withAppLlmSpansOffTheModelCallSpanIsAStepWithoutTokensOrModel() {
-		settings.change(new ChatSettingsChange(true, false, false, true, "chat-gemini", null, null));
+		settings.change(new ChatSettingsChange(true, false, false, true, "chat-gemini", null, null, null));
 		modelServer.answer("Hello! How can I help?",
 				"{\"prompt_tokens\":1200,\"completion_tokens\":8,\"total_tokens\":1208,"
 						+ "\"prompt_tokens_details\":{\"cached_tokens\":1024},\"cache_creation_input_tokens\":150}");

@@ -75,7 +75,45 @@ function criteria(args: Args, { t, tCommon, language }: Labels): string[] {
   return parts.filter((part): part is string => part !== undefined)
 }
 
-/** One line telling the reader which tool the model called and with what. */
+/** The tools that propose or perform a write, named as the user reads them on the card. */
+function writeStatus(call: ToolCall, { t }: Labels): ToolStep | undefined {
+  const { arguments: args } = call
+  const reference = text(args.reference)
+  // A call the model is still writing has no reference yet, so the line says what the chat does and no more.
+  const onTicket = (unnamed: string, key: string, extra: Record<string, string> = {}) => ({
+    action: reference === undefined ? t(unnamed) : t(key, { reference, ...extra }),
+  })
+  switch (call.tool) {
+    case 'raiseTicket':
+      return { action: t('tools.raise'), detail: text(args.title) }
+    case 'closeTicket':
+      return onTicket('tools.closeUnnamed', 'tools.close')
+    case 'addComment':
+      return onTicket(
+        'tools.commentUnnamed',
+        args.internal === true ? 'tools.note' : 'tools.comment',
+      )
+    case 'assignTicket': {
+      const assigning = (key: string, extra?: Record<string, string>) =>
+        onTicket('tools.assignUnnamed', key, extra)
+      const assignee = text(args.assignee)
+      const team = text(args.team)
+      const who = assignee?.trim().toLowerCase()
+      if (who === 'nobody') return assigning('tools.unassign')
+      if (who === 'me') return assigning('tools.assignToMe')
+      if (assignee !== undefined && team !== undefined) {
+        return assigning('tools.assignToIn', { assignee, team })
+      }
+      if (assignee !== undefined) return assigning('tools.assignTo', { assignee })
+      if (team !== undefined) return assigning('tools.assignToTeam', { team })
+      return assigning('tools.assign')
+    }
+    default:
+      return undefined
+  }
+}
+
+/** Which tool the model called, and with what, for one step of the trace. */
 export function toolStatus(call: ToolCall, labels: Labels): ToolStep {
   const { t } = labels
   switch (call.tool) {
@@ -96,6 +134,6 @@ export function toolStatus(call: ToolCall, labels: Labels): ToolStep {
       }
     }
     default:
-      return { action: t('tools.unknown', { tool: call.tool }) }
+      return writeStatus(call, labels) ?? { action: t('tools.unknown') }
   }
 }

@@ -9,6 +9,7 @@ export type CustomerTicketCounts = components['schemas']['CustomerTicketCounts']
 export type TicketSummary = components['schemas']['TicketSummary']
 export type TicketDetails = components['schemas']['TicketDetails']
 export type TicketStatus = TicketSummary['status']
+export type TicketAction = TicketDetails['allowedActions'][number]
 export type TicketPriority = TicketSummary['priority']
 export type TicketCategory = NonNullable<TicketSummary['category']>
 export type LinkRelation = components['schemas']['TicketLink']['relation']
@@ -127,18 +128,34 @@ function idempotency(key: string | undefined): Record<string, string> {
 }
 
 /**
+ * Lists show summaries of a changed ticket (status, priority, update time), so
+ * every one of them is refetched, whatever its filters, and so are the view
+ * counts of either role.
+ */
+function refreshSummaries(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: ticketKeys.lists() })
+  void queryClient.invalidateQueries({ queryKey: ticketKeys.counts() })
+}
+
+/**
  * Every write answers the whole ticket, so the answer becomes the cached ticket
  * at once. A refetch still in flight read an older version, so it is cancelled
- * first rather than allowed to land on top. Lists show summaries of the ticket
- * (status, priority, update time), so every one of them is refetched, whatever
- * its filters, and so are the view counts of either role.
+ * first rather than allowed to land on top.
  */
 async function storeTicket(queryClient: QueryClient, ticket: TicketDetails) {
   const detail = ticketKeys.detail(ticket.summary.reference)
   await queryClient.cancelQueries({ queryKey: detail })
   queryClient.setQueryData(detail, ticket)
-  void queryClient.invalidateQueries({ queryKey: ticketKeys.lists() })
-  void queryClient.invalidateQueries({ queryKey: ticketKeys.counts() })
+  refreshSummaries(queryClient)
+}
+
+/**
+ * A ticket changed somewhere other than this page's writes, such as the chat:
+ * its details and the summaries are refetched, so what is on screen shows the change.
+ */
+export function refreshTicket(queryClient: QueryClient, reference: string) {
+  void queryClient.invalidateQueries({ queryKey: ticketKeys.detail(reference) })
+  refreshSummaries(queryClient)
 }
 
 export function useCreateTicket() {

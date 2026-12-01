@@ -60,7 +60,7 @@ class ChatModelRequestTests extends RandomPortContext {
 	ChatSettingStore settings;
 
 	@Autowired
-	SystemPrompt systemPrompt;
+	PromptVariants variants;
 
 	@Autowired
 	ChatService chat;
@@ -78,12 +78,12 @@ class ChatModelRequestTests extends RandomPortContext {
 	/// The suites share one row of settings and most leave the reasoning as stored, so none inherits an effort.
 	@AfterEach
 	void storeNoReasoning() {
-		settings.change(new ChatSettingsChange(null, null, null, null, null, null, "OFF"));
+		settings.change(new ChatSettingsChange(null, null, null, null, null, null, "OFF", null));
 	}
 
 	@Test
-	void everyModelCallCarriesThePromptAndTheConversationAsMetadataAndTheCallerAsItsUser() {
-		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", null, null));
+	void everyModelCallCarriesItsPromptVariantAndTheConversationAsMetadataAndTheCallerAsItsUser() {
+		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", null, null, null));
 		var conversationId = UUID.randomUUID();
 
 		var reply = ask(conversationId);
@@ -93,8 +93,8 @@ class ChatModelRequestTests extends RandomPortContext {
 			var body = JSON.readTree(request.body());
 			assertThat(body.get("model").asString()).isEqualTo("chat-gemini");
 			assertThat(JSON.convertValue(body.get("metadata"), Map.class)).isEqualTo(Map.of(
-					"prompt_name", "chat-system",
-					"prompt_version", systemPrompt.version(),
+					"prompt_name", "chat-system-customer",
+					"prompt_version", promptOf("chat-system-customer").version(),
 					"conversation_id", conversationId.toString()));
 			assertThat(body.get("user").asString()).isEqualTo(customer.id().toString());
 		});
@@ -102,7 +102,7 @@ class ChatModelRequestTests extends RandomPortContext {
 
 	@Test
 	void everyModelCallGoesToTheStoredModel() {
-		settings.change(new ChatSettingsChange(false, false, true, true, "chat-anthropic", null, null));
+		settings.change(new ChatSettingsChange(false, false, true, true, "chat-anthropic", null, null, null));
 
 		ask(UUID.randomUUID());
 
@@ -113,7 +113,7 @@ class ChatModelRequestTests extends RandomPortContext {
 	/// LiteLLM reads from each request when it may fall back (chat ADR 0019).
 	@Test
 	void withTheFallbackOffEveryModelCallDisablesFallbacks() {
-		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", "OFF", null));
+		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", "OFF", null, null));
 
 		ask(UUID.randomUUID());
 
@@ -127,7 +127,7 @@ class ChatModelRequestTests extends RandomPortContext {
 
 	@Test
 	void withTheFallbackAtOnceEveryModelCallAsksLiteLlmNotToRetry() {
-		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", "AT_ONCE", null));
+		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", "AT_ONCE", null, null));
 
 		ask(UUID.randomUUID());
 
@@ -142,7 +142,7 @@ class ChatModelRequestTests extends RandomPortContext {
 	/// LiteLLM's own `config.yaml` then decides: one retry, then the fallback.
 	@Test
 	void withTheFallbackAfterTheRetryAModelCallCarriesNeitherField() {
-		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", "AFTER_RETRY", null));
+		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", "AFTER_RETRY", null, null));
 
 		ask(UUID.randomUUID());
 
@@ -156,7 +156,7 @@ class ChatModelRequestTests extends RandomPortContext {
 	/// The provider reads from each request how hard the model reasons before it answers (chat ADR 0020).
 	@Test
 	void withReasoningMediumEveryModelCallAsksForMediumEffort() {
-		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", null, "MEDIUM"));
+		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", null, "MEDIUM", null));
 
 		ask(UUID.randomUUID());
 
@@ -166,7 +166,7 @@ class ChatModelRequestTests extends RandomPortContext {
 
 	@Test
 	void withReasoningHighEveryModelCallAsksForHighEffort() {
-		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", null, "HIGH"));
+		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", null, "HIGH", null));
 
 		ask(UUID.randomUUID());
 
@@ -177,7 +177,7 @@ class ChatModelRequestTests extends RandomPortContext {
 	/// The request stays as it was before the setting existed.
 	@Test
 	void withReasoningOffNoModelCallNamesAnEffort() {
-		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", null, "OFF"));
+		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", null, "OFF", null));
 
 		ask(UUID.randomUUID());
 
@@ -187,7 +187,7 @@ class ChatModelRequestTests extends RandomPortContext {
 
 	@Test
 	void withTheSwitchOnEachModelCallCarriesATraceparentWhoseParentIsItsOwnModelSpan() {
-		settings.change(new ChatSettingsChange(true, false, true, true, "chat-gemini", null, null));
+		settings.change(new ChatSettingsChange(true, false, true, true, "chat-gemini", null, null, null));
 
 		var reply = ask(UUID.randomUUID());
 
@@ -207,7 +207,7 @@ class ChatModelRequestTests extends RandomPortContext {
 
 	@Test
 	void withTheSwitchOffNoModelCallCarriesATraceparent() {
-		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", null, null));
+		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", null, null, null));
 
 		var reply = ask(UUID.randomUUID());
 
@@ -219,7 +219,7 @@ class ChatModelRequestTests extends RandomPortContext {
 	/// LiteLLM's calls of one question then share the question's trace, though the app exports none of its spans.
 	@Test
 	void withOnlyTheGatewayJoinedEveryModelCallCarriesATraceparentInTheQuestionsTrace() {
-		settings.change(new ChatSettingsChange(false, true, true, true, "chat-gemini", null, null));
+		settings.change(new ChatSettingsChange(false, true, true, true, "chat-gemini", null, null, null));
 
 		var reply = ask(UUID.randomUUID());
 
@@ -233,7 +233,7 @@ class ChatModelRequestTests extends RandomPortContext {
 	/// The evaluations ask [ChatService] directly, outside any request.
 	@Test
 	void withoutACurrentSpanNoModelCallCarriesATraceparent() {
-		settings.change(new ChatSettingsChange(true, false, true, true, "chat-gemini", null, null));
+		settings.change(new ChatSettingsChange(true, false, true, true, "chat-gemini", null, null, null));
 
 		var events = chat.ask(new ChatService.Question(customer.id(), UUID.randomUUID(), InterfaceLanguage.EN,
 				"Which of our tickets are new?", null)).collectList().block(Duration.ofSeconds(10));
@@ -241,6 +241,14 @@ class ChatModelRequestTests extends RandomPortContext {
 		assertThat(events).last().isInstanceOf(ChatEvent.Done.class);
 		assertThat(modelServer.requests()).hasSize(2)
 				.allSatisfy(request -> assertThat(request.header("traceparent")).isNull());
+	}
+
+	private SystemPrompt promptOf(String variant) {
+		return variants.all().stream()
+				.map(PromptVariant::prompt)
+				.filter(prompt -> prompt.name().equals(variant))
+				.findFirst()
+				.orElseThrow();
 	}
 
 	private Reply ask(UUID conversationId) {

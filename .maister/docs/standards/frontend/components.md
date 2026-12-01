@@ -1,30 +1,30 @@
 ## Components
 
-What each shared component looks like and how its states are drawn is in [DESIGN.md › Components](../../../../DESIGN.md#components); these rules are about how components are built.
+Looks and states: [DESIGN.md › Components](../../../../DESIGN.md#components); these rules cover how components are built.
 
 ### Single Responsibility
-Each component should do one thing well.
+Each component does one thing.
 
 ### Reuse Before Building
-Before building a control or a surface, look for its primitive in `components/ui` ([design-system.md](design-system.md)) and extend it with a prop when a feature needs a variant. Don't add configurability no current caller uses.
+Before building a control or surface, look for its primitive in `components/ui` ([design-system.md](design-system.md)); extend it with a prop when a current caller needs a variant.
 
 ### One Owner per Ticket Fact
-A ticket fact that appears in more than one place (status, priority, the response clock with its SLA state, waiting time) is rendered by the one component or formatter that owns it, such as the ticket list's Response cell. A new place imports that owner and does not format the fact again, so two views of one ticket never show different figures or words for it. A place that looks like another view, such as a short list of tickets shaped like the list's rows, shows the same facts as that view; any other fact it shows carries a visible label. If the owner does not fit the new layout, add a prop to it; do not copy its logic.
+A ticket fact shown in more than one place (status, priority, the response clock with its SLA state, waiting time) is rendered by the one owning component or formatter, such as the ticket list's Response cell, so two views never show different figures or words. A new place imports that owner instead of formatting the fact again, adding a prop if the layout differs. A place shaped like another view (a short list styled as the list's rows) shows that view's facts; any other fact carries a visible label.
 
 ### Composability
-Build complex UIs by combining smaller components rather than creating monoliths.
+Combine smaller components.
 
 ### Clear Interface
-Define explicit, typed props with sensible defaults; a prop's name says what it does, and a doc comment explains only what the name and type cannot (why a variant exists, which surface it is for).
+Typed props with sensible defaults; a prop's name says what it does, and a doc comment covers only what name and type cannot (why a variant exists).
 
 ### Encapsulation
-Keep implementation details private; expose only what's necessary.
+Expose only what callers need.
 
 ### Consistent Naming
-Use descriptive names that indicate purpose and follow team conventions.
+Names state purpose.
 
 ### Local State
-Keep state as close to where it's used as possible; lift only when needed.
+State lives where used; lift only when needed.
 
 ### Minimal Props
-If a component needs many props, consider composition or splitting it.
+Many props: split or compose.

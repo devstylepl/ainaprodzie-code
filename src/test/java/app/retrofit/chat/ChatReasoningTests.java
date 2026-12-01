@@ -70,7 +70,7 @@ class ChatReasoningTests extends RandomPortContext {
 	/// The suites share one row of settings, so the app traces one test turns on go off again.
 	@AfterEach
 	void storeNoAppTraces() {
-		settings.change(new ChatSettingsChange(false, null, null, null, null, null, null));
+		settings.change(new ChatSettingsChange(false, null, null, null, null, null, null, null));
 	}
 
 	@Test
@@ -132,7 +132,7 @@ class ChatReasoningTests extends RandomPortContext {
 	/// The app's spans hold the question and the answer while app traces are on, never the reasoning.
 	@Test
 	void noSpanAndNoLogLineOfTheAppHoldsTheReasoning(CapturedOutput output) {
-		settings.change(new ChatSettingsChange(true, false, true, false, "chat-gemini", null, null));
+		settings.change(new ChatSettingsChange(true, false, true, false, "chat-gemini", null, null, null));
 		tracerProvider.forceFlush().join(5, TimeUnit.SECONDS);
 		exported.reset();
 		modelServer.script(reasoningStream(List.of("Seventeen times twenty is 340."), "It is 391.", USAGE));

@@ -239,8 +239,12 @@ public class TicketQueries {
 				.query((rs, rowNum) -> new Row(rs.getObject("id", UUID.class), summary(rs), rs.getLong("version"),
 						rs.getString("description"), rs.getString("resolution")))
 				.optional()
-				.map(row -> new TicketDetails(row.summary(), row.version(), row.description(), row.resolution(),
-						comments(row.id(), caller), history(row.id(), caller), links(row.id(), caller)));
+				.map(row -> {
+					var policy = new TicketPolicy(caller, row.summary().author().id(), row.summary().status());
+					return new TicketDetails(row.summary(), row.version(), row.description(), row.resolution(),
+							comments(row.id(), caller), history(row.id(), caller), links(row.id(), caller),
+							policy.allowedActions(), policy.nextStatuses(), policy.fieldsEditable(), policy.refusals());
+				});
 	}
 
 	/// What a write decides on, or empty when there is no such ticket or the caller may not see it. `lock` holds the

@@ -33,6 +33,8 @@ class ChatTracingTests extends ChatServerContext {
 
 	private static final String ANSWER = "You have no new tickets.";
 
+	private static final String QUESTION_URI = "/api/chat/conversations/{conversationId}/messages";
+
 	@Autowired
 	InMemorySpanExporter exported;
 
@@ -43,14 +45,14 @@ class ChatTracingTests extends ChatServerContext {
 	StubPersonalDataMasker masker;
 
 	@Autowired
-	SystemPrompt systemPrompt;
+	PromptVariants variants;
 
 	@Autowired
 	ChatSettingStore settings;
 
 	@BeforeEach
 	void forgetEarlierSpans() {
-		settings.change(new ChatSettingsChange(true, false, true, true, "chat-gemini", null, null));
+		settings.change(new ChatSettingsChange(true, false, true, true, "chat-gemini", null, null, null));
 		tracerProvider.forceFlush().join(5, TimeUnit.SECONDS);
 		exported.reset();
 	}
@@ -86,8 +88,8 @@ class ChatTracingTests extends ChatServerContext {
 		assertThat(modelCalls).allSatisfy(span -> assertThat(text(span, "openinference.span.kind")).isEqualTo("LLM"));
 		assertThat(toolCalls).allSatisfy(span -> assertThat(text(span, "openinference.span.kind")).isEqualTo("TOOL"));
 		for (var span : concat(modelCalls, toolCalls)) {
-			assertThat(text(span, "retrofit.prompt.name")).isEqualTo("chat-system");
-			assertThat(text(span, "retrofit.prompt.version")).isEqualTo(systemPrompt.version()).hasSize(12);
+			assertThat(text(span, "retrofit.prompt.name")).isEqualTo("chat-system-customer");
+			assertThat(text(span, "retrofit.prompt.version")).isEqualTo(customersPrompt().version()).hasSize(12);
 			assertThat(text(span, "session.id")).isEqualTo(conversationId.toString());
 			assertThat(text(span, "user.id")).isEqualTo(customer.id().toString());
 		}
@@ -96,7 +98,7 @@ class ChatTracingTests extends ChatServerContext {
 				.contains("tool_call")).findFirst().orElseThrow();
 		var input = json(toolCallRequest, "gen_ai.input.messages");
 		assertThat(input.get(0).get("role").asString()).isEqualTo("system");
-		assertThat(input.get(0).get("parts").get(0).get("content").asString()).isEqualTo(systemPrompt.text());
+		assertThat(input.get(0).get("parts").get(0).get("content").asString()).isEqualTo(customersPrompt().text());
 		assertThat(input.get(1).get("role").asString()).isEqualTo("user");
 		assertThat(input.get(1).get("parts").get(0).get("content").asString()).endsWith(QUESTION);
 		var toolCallPart = json(toolCallRequest, "gen_ai.output.messages").get(0).get("parts").get(0);
@@ -142,11 +144,39 @@ class ChatTracingTests extends ChatServerContext {
 				.hasSizeGreaterThanOrEqualTo(4);
 	}
 
+	/// A trace shows the model's proposal and the person's decision (chat ADR 0012): the confirmation request has a
+	/// span of its own, whose arguments leave the app only masked.
+	@Test
+	void aConfirmationHasItsOwnSpanWithTheConversationTheOperationAndTheOutcome() {
+		var personalData = "Kowalski";
+		var session = login(users.create(Role.USER));
+		var reference = raiseTicket(session, "Export to PDF fails");
+		var conversationId = UUID.randomUUID();
+		model.script(toolCall("closeTicket", "{\"reference\":\"" + reference + "\",\"resolution\":\"Fixed by "
+				+ personalData + "\"}"), answer("Confirm it on the card."));
+		var proposal = confirmations(ask(session, conversationId, "Close " + reference)).getFirst();
+		masker.masking(personalData);
+		forgetEarlierSpans();
+
+		confirm(session, conversationId, proposal);
+
+		var spans = trace("/api/chat/conversations/{conversationId}/proposals/{proposalId}/confirmation");
+		var confirmation = spans.stream().filter(span -> span.getName().equals("chat confirmation")).findFirst()
+				.orElseThrow();
+		assertThat(text(confirmation, "session.id")).isEqualTo(conversationId.toString());
+		assertThat(text(confirmation, "retrofit.chat.operation")).isEqualTo("close");
+		assertThat(text(confirmation, "retrofit.chat.outcome")).isEqualTo("done");
+		assertThat(text(confirmation, "retrofit.chat.proposal.arguments"))
+				.contains(reference, StubPersonalDataMasker.MASKED)
+				.doesNotContain(personalData);
+		assertThat(spans).extracting(SpanData::getTraceId).containsOnly(confirmation.getTraceId());
+	}
+
 	/// Without Presidio in the app, its spans leave with the texts as they are, and a masker that would fail withholds
 	/// nothing (chat ADR 0018).
 	@Test
 	void withoutPresidioInTheAppTheTextsLeaveUnmasked() {
-		settings.change(new ChatSettingsChange(true, false, true, false, "chat-gemini", null, null));
+		settings.change(new ChatSettingsChange(true, false, true, false, "chat-gemini", null, null, null));
 		var personalData = "Kowalski";
 		var session = login(users.create(Role.USER));
 		masker.failing(true);
@@ -182,14 +212,14 @@ class ChatTracingTests extends ChatServerContext {
 				var text = span.getAttributes().get(key);
 				assertThat(text).as("%s on %s", key, span.getName()).isIn(null, MaskingSpanExporter.WITHHELD);
 			}
-			assertThat(text(span, "retrofit.prompt.version")).isEqualTo(systemPrompt.version());
+			assertThat(text(span, "retrofit.prompt.version")).isEqualTo(customersPrompt().version());
 		}
 	}
 
 	@Test
 	void withTheSwitchOffAQuestionExportsNoSpan() {
 		var session = login(users.create(Role.USER));
-		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", null, null));
+		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", null, null, null));
 		model.script(toolCall("searchTickets", "{}"), answer(ANSWER));
 
 		var reply = ask(session, QUESTION);
@@ -219,9 +249,15 @@ class ChatTracingTests extends ChatServerContext {
 	/// The spans exported since the test began, once the question's HTTP request is among them: the request span
 	/// ends when the stream completes, which can be just after the client read its last event.
 	private List<SpanData> questionTrace() {
+		return trace(QUESTION_URI);
+	}
+
+	/// The spans exported once the request to `uri`, a path template, has ended.
+	private List<SpanData> trace(String uri) {
 		await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
 			tracerProvider.forceFlush().join(5, TimeUnit.SECONDS);
-			assertThat(exported.getFinishedSpanItems()).anySatisfy(span -> assertThat(isChatRequest(span)).isTrue());
+			assertThat(exported.getFinishedSpanItems())
+					.anySatisfy(span -> assertThat(text(span, "uri")).isEqualTo(uri));
 		});
 		return exported.getFinishedSpanItems();
 	}
@@ -231,7 +267,7 @@ class ChatTracingTests extends ChatServerContext {
 	}
 
 	private static boolean isChatRequest(SpanData span) {
-		return "/api/chat/conversations/{conversationId}/messages".equals(text(span, "uri"));
+		return QUESTION_URI.equals(text(span, "uri"));
 	}
 
 	private static String operation(SpanData span) {
@@ -248,6 +284,15 @@ class ChatTracingTests extends ChatServerContext {
 
 	private static List<SpanData> concat(List<SpanData> first, List<SpanData> second) {
 		return java.util.stream.Stream.concat(first.stream(), second.stream()).toList();
+	}
+
+	/// The questions here are a customer's with the chat's actions allowed.
+	private SystemPrompt customersPrompt() {
+		return variants.all().stream()
+				.map(PromptVariant::prompt)
+				.filter(prompt -> prompt.name().equals("chat-system-customer"))
+				.findFirst()
+				.orElseThrow();
 	}
 
 }

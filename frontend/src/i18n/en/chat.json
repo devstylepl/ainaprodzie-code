@@ -3,21 +3,32 @@
   "title": "Chat",
   "close": "Close the chat",
   "newConversation": "New conversation",
-  "readOnly": "The chat only reads tickets.",
+  "discard": {
+    "title": "Start a new conversation?",
+    "body_one": "A proposed action still waits for your confirmation. A new conversation discards it, and nothing is written.",
+    "body_other": "{{count}} proposed actions still wait for your confirmation. A new conversation discards them, and nothing is written.",
+    "keep": "Keep conversation",
+    "startOver": "Start over"
+  },
+  "confirmHint": "Raising, closing and commenting need your confirmation.",
   "empty": {
     "title": "Ask about your tickets",
-    "hint": "Ask in plain language about the tickets you can see: their status, SLA and waiting time."
+    "hint": {
+      "base": "Ask in plain language about the tickets you can see: their status, SLA and waiting time.",
+      "USER": "The chat can also prepare a new ticket, a comment or a closure for you to confirm.",
+      "SUPPORT": "The chat can also prepare a comment, an internal note or a closure for you to confirm."
+    }
   },
   "prompts": {
     "USER": {
       "waiting": "Which of our tickets wait for our answer?",
-      "oldest": "How long has our oldest open ticket been waiting?",
+      "raise": "Raise a ticket: the PDF export fails for me.",
       "resolved": "Which of our tickets are resolved but not closed?"
     },
     "SUPPORT": {
       "breached": "Which new tickets have breached the SLA?",
-      "assigned": "What is assigned to me?",
-      "organization": "Which Acme Corp tickets wait for the customer?"
+      "organization": "Which Acme Corp tickets wait for the customer?",
+      "note": "Add an internal note to RET-1031: we are checking the logs."
     }
   },
   "ticketPrompts": {
@@ -26,7 +37,8 @@
     },
     "SUPPORT": {
       "summary": "Summarise this ticket",
-      "waiting": "What is the customer waiting for?"
+      "waiting": "What is the customer waiting for?",
+      "assign": "Assign this ticket to me"
     }
   },
   "ticketContext": {
@@ -36,8 +48,8 @@
   "askedOn": "on {{reference}}",
   "composer": {
     "label": "Your question",
-    "placeholder": "Ask about tickets",
-    "ticketPlaceholder": "Ask about {{reference}}",
+    "placeholder": "Ask about tickets or say what to do",
+    "ticketPlaceholder": "Ask about {{reference}} or say what to do",
     "send": "Send",
     "stop": "Stop"
   },
@@ -63,6 +75,7 @@
     "unavailable": "The chat is not available right now. Try again later.",
     "timeout": "The answer took too long.",
     "guardrails-blocked": "The chat did not send this question: the conversation holds personal data that must not reach the model, such as a card number. Remove it from the question and ask again, or start a new conversation if an earlier answer holds it.",
+    "turn-budget-exceeded": "This question needed more work than one answer may cost. Ask a narrower question.",
     "failed": "The chat could not answer this question.",
     "request": "The question could not be sent."
   },
@@ -70,7 +83,20 @@
     "searchTickets": "Searching tickets",
     "getTicket": "Reading ticket {{reference}}",
     "getTicketUnnamed": "Reading a ticket",
-    "unknown": "Using the tool {{tool}}"
+    "raise": "Preparing a new ticket",
+    "close": "Preparing to close {{reference}}",
+    "closeUnnamed": "Preparing to close a ticket",
+    "comment": "Preparing a public comment on {{reference}}",
+    "note": "Preparing an internal note on {{reference}}",
+    "commentUnnamed": "Preparing a comment",
+    "assign": "Assigning {{reference}}",
+    "assignUnnamed": "Assigning a ticket",
+    "assignTo": "Assigning {{reference}} to {{assignee}}",
+    "assignToMe": "Assigning {{reference}} to you",
+    "assignToTeam": "Assigning {{reference}} to team {{team}}",
+    "assignToIn": "Assigning {{reference}} to {{assignee}} in team {{team}}",
+    "unassign": "Removing the assignee of {{reference}}",
+    "unknown": "Working on the request"
   },
   "criteria": {
     "text": "text “{{value}}”",
@@ -88,10 +114,67 @@
     "createdTo": "created before {{value}}",
     "deadlineBefore": "response deadline before {{value}}"
   },
+  "proposal": {
+    "label": "Proposed action",
+    "kind": {
+      "raise": "New ticket",
+      "close": "Ticket closure",
+      "comment": "Public comment",
+      "note": "Internal note"
+    },
+    "audience": {
+      "comment": "Visible to {{organization}}",
+      "note": "Visible to support staff only"
+    },
+    "fields": {
+      "title": "Title",
+      "description": "Description",
+      "category": "Category",
+      "noCategory": "No category",
+      "resolution": "Resolution"
+    },
+    "waiting": "Nothing is written until you confirm.",
+    "confirm": {
+      "raise": "Raise ticket",
+      "close": "Close ticket",
+      "comment": "Send to {{organization}}",
+      "customerComment": "Send to support",
+      "note": "Add internal note"
+    },
+    "reject": "Reject",
+    "outcome": {
+      "done": {
+        "raise": "Ticket raised:",
+        "close": "Ticket closed:",
+        "comment": "Comment sent:",
+        "note": "Internal note added:"
+      },
+      "rejected": "Rejected. Nothing was written.",
+      "conflict": "The ticket changed since this was proposed, so nothing was written. Ask the chat again.",
+      "refused": "Refused, so nothing was written. {{reason}}",
+      "refusedReason": "This is not allowed now.",
+      "actionsStopped": "The chat's actions are stopped.",
+      "superseded": "Replaced by the proposed action below. Nothing was written.",
+      "expired": "Expired before a decision. Nothing was written."
+    }
+  },
   "settings": {
     "link": "Settings",
     "title": "Settings",
-    "subtitle": "Which model the chat uses, what it does when the provider fails, whether the model reasons before it answers, who can read personal data from it, and how its traces reach Phoenix.",
+    "subtitle": "Whether the chat may change tickets, which model it uses, what it does when the provider fails, whether the model reasons before it answers, who can read personal data from it, and how its traces reach Phoenix.",
+    "actions": {
+      "title": "Chat actions",
+      "options": {
+        "allowed": "Allowed",
+        "stopped": "Stopped"
+      },
+      "offSentence": "Allowed: the chat changes tickets for the person asking, as far as they may: it assigns at once, and raises, closes and comments once they confirm on a card.",
+      "onSentence": "Stopped: the chat reads tickets and answers, and changes nothing. It is given no tool that changes a ticket, and a proposed action confirmed now is refused.",
+      "states": {
+        "allowed": "allowed",
+        "stopped": "stopped"
+      }
+    },
     "model": {
       "title": "Model",
       "sentence": "Every chat question goes to this LiteLLM alias; litellm/config.yaml maps it to a provider model.",

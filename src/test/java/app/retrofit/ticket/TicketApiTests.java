@@ -213,6 +213,43 @@ class TicketApiTests extends RandomPortContext {
 	}
 
 	@Test
+	void detailsTellEachCallerWhatTheyMayDoNow() {
+		var organization = fixtures.organization();
+		var customer = fixtures.customer(organization);
+		var ticket = fixtures.ticket(customer).status("RESOLVED").resolution("Fixed in 4.2.").insert();
+		var path = "/api/tickets/" + ticket.reference();
+
+		var asAuthor = get(login(customer), path).getBody();
+		var asColleague = get(login(fixtures.customer(organization)), path).getBody();
+		var asSupport = get(login(fixtures.support(fixtures.team())), path).getBody();
+
+		assertThat(asAuthor).containsEntry("allowedActions", List.of("COMMENT", "CLOSE"))
+				.containsEntry("nextStatuses", List.of())
+				.containsEntry("fieldsEditable", false);
+		assertThat(asColleague).containsEntry("allowedActions", List.of("COMMENT"))
+				.containsEntry("nextStatuses", List.of())
+				.containsEntry("fieldsEditable", false);
+		assertThat(asSupport)
+				.containsEntry("allowedActions", List.of("EDIT_CONTENT", "CHANGE_STATUS", "CLASSIFY", "ASSIGN",
+						"COMMENT", "ADD_INTERNAL_NOTE", "CLOSE", "LINK"))
+				.containsEntry("nextStatuses", List.of("IN_PROGRESS"))
+				.containsEntry("fieldsEditable", true);
+	}
+
+	@Test
+	void detailsLetTheAuthorEditTheContentOnlyWhileTheTicketIsNew() {
+		var customer = fixtures.customer(fixtures.organization());
+		var fresh = fixtures.ticket(customer).insert();
+		var taken = fixtures.ticket(customer).status("IN_PROGRESS").insert();
+		var session = login(customer);
+
+		assertThat(get(session, "/api/tickets/" + fresh.reference()).getBody())
+				.containsEntry("allowedActions", List.of("EDIT_CONTENT", "COMMENT", "CLOSE"));
+		assertThat(get(session, "/api/tickets/" + taken.reference()).getBody())
+				.containsEntry("allowedActions", List.of("COMMENT", "CLOSE"));
+	}
+
+	@Test
 	void everyCommentOfTheDetailsCarriesItsId() {
 		var customer = fixtures.customer(fixtures.organization());
 		var ticket = fixtures.ticket(customer).insert();

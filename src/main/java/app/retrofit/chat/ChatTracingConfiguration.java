@@ -33,8 +33,8 @@ class ChatTracingConfiguration {
 	/// After [StreamedCacheUsage], so a span whose tokens it leaves to LiteLLM keeps no cache counts either.
 	@Bean
 	@Order(1)
-	ChatTraceContentFilter chatTraceContentFilter(SystemPrompt systemPrompt, JsonMapper json) {
-		return new ChatTraceContentFilter(systemPrompt, json);
+	ChatTraceContentFilter chatTraceContentFilter(JsonMapper json) {
+		return new ChatTraceContentFilter(json);
 	}
 
 	@Bean

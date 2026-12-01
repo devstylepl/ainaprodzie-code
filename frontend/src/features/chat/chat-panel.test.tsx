@@ -7,6 +7,8 @@ import i18n from '../../i18n/index.ts'
 import { jsonResponse, renderRoutes } from '../../test/harness.tsx'
 import { SessionGate } from '../auth/session-gate.tsx'
 import { ticketDetails, ticketSummary } from '../tickets/ticket-fixtures.ts'
+import { TicketList } from '../tickets/ticket-list.tsx'
+import { TicketPage } from '../tickets/ticket-page.tsx'
 import { useTicket } from '../tickets/use-tickets.ts'
 
 const SUPPORT = {
@@ -60,7 +62,12 @@ class AnswerStream {
   }
 }
 
-function stubChat(session: typeof SUPPORT, answers: Array<AnswerStream | Response>) {
+/** `others` answers the requests outside the chat, such as the page beside the panel. */
+function stubChat(
+  session: typeof SUPPORT,
+  answers: Array<AnswerStream | Response>,
+  others: (url: string) => Response | undefined = () => undefined,
+) {
   const calls: ChatCall[] = []
   vi.stubGlobal(
     'fetch',
@@ -69,6 +76,8 @@ function stubChat(session: typeof SUPPORT, answers: Array<AnswerStream | Respons
       const chat = /\/api\/chat\/conversations\/([^/]+)/.exec(url)
       if (!chat) {
         if (url.endsWith('/api/auth/session')) return Promise.resolve(jsonResponse(session))
+        const other = others(url)
+        if (other) return Promise.resolve(other)
         if (url.endsWith('/api/tickets/RET-1042'))
           return Promise.resolve(jsonResponse(ticketDetails()))
         return Promise.resolve(jsonResponse({ title: 'unstubbed', status: 404 }, 404))
@@ -160,7 +169,17 @@ describe('ChatPanel', () => {
     expect(
       within(panel).getByRole('button', { name: 'Which new tickets have breached the SLA?' }),
     ).toBeTruthy()
-    expect(within(panel).getByText('The chat only reads tickets.')).toBeTruthy()
+    expect(
+      within(panel).getByText('Raising, closing and commenting need your confirmation.'),
+    ).toBeTruthy()
+    expect(
+      within(panel).getByText(/The chat can also prepare a comment, an internal note or a closure/),
+    ).toBeTruthy()
+    expect(
+      within(panel).getByRole('button', {
+        name: 'Add an internal note to RET-1031: we are checking the logs.',
+      }),
+    ).toBeTruthy()
     expect(
       within(panel).getByRole('heading', { level: 3, name: 'Ask about your tickets' }),
     ).toBeTruthy()
@@ -218,6 +237,13 @@ describe('ChatPanel', () => {
       within(panel).getByRole('button', { name: 'Which of our tickets wait for our answer?' }),
     ).toBeTruthy()
     expect(within(panel).queryByRole('button', { name: 'What is assigned to me?' })).toBeNull()
+    expect(
+      within(panel).getByRole('button', { name: 'Raise a ticket: the PDF export fails for me.' }),
+    ).toBeTruthy()
+    expect(
+      within(panel).getByText(/The chat can also prepare a new ticket, a comment/),
+    ).toBeTruthy()
+    expect(within(panel).queryByText(/internal note/)).toBeNull()
   })
 
   it('shows the tool call while the answer streams in, then the answer with ticket links', async () => {
@@ -324,6 +350,65 @@ describe('ChatPanel', () => {
       'The chat did not send this question: the conversation holds personal data that must not reach the model, such as a card number. Remove it from the question and ask again, or start a new conversation if an earlier answer holds it.',
     )
     expect(within(panel).queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('says that a question went over the turn budget, offers no Try again, and keeps the check on the steps that ran', async () => {
+    const stopped = new AnswerStream()
+    stubChat(SUPPORT, [stopped])
+    renderRoutes(ROUTES, '/')
+    const panel = await openChat()
+    await ask(panel, 'Compare every ticket of Acme Corp')
+
+    stopped.send({ type: 'tool', tool: 'searchTickets', arguments: { assignedToMe: true } })
+    stopped.send({ type: 'tool', tool: 'getTicket', arguments: { reference: 'RET-1046' } })
+    stopped.finish({ type: 'error', code: 'turn-budget-exceeded' })
+
+    await waitFor(() => expect(panelState()).toBe('error'))
+    expect(traceSteps(panel)).toEqual([
+      ['done', 'Searching tickets', 'assigned to me'],
+      ['done', 'Reading ticket RET-1046'],
+    ])
+    expect(within(panel).getByRole('alert').textContent).toBe(
+      'This question needed more work than one answer may cost. Ask a narrower question.',
+    )
+    expect(within(panel).queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('leaves a call the model was writing when the turn budget stopped the turn as never finished', async () => {
+    const stopped = new AnswerStream()
+    stubChat(SUPPORT, [stopped])
+    renderRoutes(ROUTES, '/')
+    const panel = await openChat()
+    await ask(panel, 'Compare every ticket of Acme Corp')
+
+    stopped.send({ type: 'toolStarted', tool: 'searchTickets', toolCall: 0 })
+    stopped.send({ type: 'tool', tool: 'searchTickets', arguments: { assignedToMe: true } })
+    stopped.send({ type: 'toolStarted', tool: 'getTicket', toolCall: 1 })
+    stopped.finish({ type: 'error', code: 'turn-budget-exceeded' })
+
+    await waitFor(() => expect(panelState()).toBe('error'))
+    expect(traceSteps(panel)).toEqual([
+      ['done', 'Searching tickets', 'assigned to me'],
+      ['interrupted', 'Reading a ticket'],
+    ])
+  })
+
+  it('says in Polish that a question went over the turn budget', async () => {
+    const stopped = new AnswerStream()
+    stubChat(SUPPORT, [stopped])
+    renderRoutes(ROUTES, '/')
+    await userEvent.click(await screen.findByRole('button', { name: 'Polski' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Czat' }))
+    const panel = screen.getByRole('complementary', { name: 'Czat' })
+
+    await userEvent.click(
+      within(panel).getByRole('button', { name: 'Które nowe zgłoszenia przekroczyły SLA?' }),
+    )
+    stopped.finish({ type: 'error', code: 'turn-budget-exceeded' })
+
+    expect((await within(panel).findByRole('alert')).textContent).toBe(
+      'To pytanie wymagało więcej pracy, niż może kosztować jedna odpowiedź. Zadaj węższe pytanie.',
+    )
   })
 
   it('treats a refused request and a stream cut short as errors', async () => {
@@ -659,7 +744,7 @@ describe('ChatPanel on a ticket page', () => {
       '/tickets/RET-1042',
     )
     expect(within(context).getByText('Export does not work')).toBeTruthy()
-    expect(box(panel).getAttribute('placeholder')).toBe('Ask about RET-1042')
+    expect(box(panel).getAttribute('placeholder')).toBe('Ask about RET-1042 or say what to do')
     // The announcement is a region of its own: the row's link and button are not inside it.
     const announcement = within(panel).getByText('Asking about RET-1042')
     expect(announcement.getAttribute('aria-live')).toBe('polite')
@@ -686,6 +771,20 @@ describe('ChatPanel on a ticket page', () => {
     ).toBeNull()
   })
 
+  it('offers support staff to take the open ticket, asked with the ticket', async () => {
+    const answer = new AnswerStream()
+    const calls = stubChat(SUPPORT, [answer])
+    renderRoutes(ROUTES, '/tickets/RET-1042')
+    const panel = await openChat()
+
+    await userEvent.click(
+      await within(panel).findByRole('button', { name: 'Assign this ticket to me' }),
+    )
+
+    expect(calls[0].body).toEqual({ text: 'Assign this ticket to me', openTicket: 'RET-1042' })
+    answer.finish({ type: 'done' })
+  })
+
   it('stops sending the ticket once its context is removed, until a ticket is opened again', async () => {
     const answer = new AnswerStream()
     const calls = stubChat(SUPPORT, [answer])
@@ -698,7 +797,7 @@ describe('ChatPanel on a ticket page', () => {
 
     expect(within(panel).queryByRole('group', { name: 'Asking about RET-1042' })).toBeNull()
     expect(document.activeElement).toBe(box(panel))
-    expect(box(panel).getAttribute('placeholder')).toBe('Ask about tickets')
+    expect(box(panel).getAttribute('placeholder')).toBe('Ask about tickets or say what to do')
     expect(
       within(panel).getByRole('button', { name: 'Which new tickets have breached the SLA?' }),
     ).toBeTruthy()
@@ -717,7 +816,7 @@ describe('ChatPanel on a ticket page', () => {
     renderRoutes(ROUTES, '/tickets/RET-9999')
     const panel = await openChat()
 
-    expect(box(panel).getAttribute('placeholder')).toBe('Ask about tickets')
+    expect(box(panel).getAttribute('placeholder')).toBe('Ask about tickets or say what to do')
     expect(within(panel).queryByRole('group')).toBeNull()
   })
 })
@@ -993,3 +1092,364 @@ async function ask(panel: HTMLElement, question: string) {
   await userEvent.type(input, question)
   await userEvent.click(within(panel).getByRole('button', { name: 'Send' }))
 }
+
+const COMMENT_PROPOSAL = {
+  type: 'confirmation',
+  proposalId: '33333333-3333-4333-8333-333333333333',
+  action: {
+    operation: 'comment',
+    reference: 'RET-1042',
+    title: 'Export does not work',
+    status: 'NEW',
+    organization: 'Acme Corp',
+    body: 'Looking into it.',
+    internal: false,
+  },
+  expiresAt: '2999-01-01T00:00:00Z',
+  supersedes: [],
+}
+
+const CORRECTED_PROPOSAL = {
+  ...COMMENT_PROPOSAL,
+  proposalId: '44444444-4444-4444-8444-444444444444',
+  action: { ...COMMENT_PROPOSAL.action, body: 'Looking into it today.' },
+  supersedes: [COMMENT_PROPOSAL.proposalId],
+}
+
+const proposalCards = (panel: HTMLElement) =>
+  within(panel).queryAllByRole('group', { name: 'Public comment RET-1042 Export does not work' })
+
+const TICKET_ROUTES = [
+  {
+    path: '/',
+    element: (
+      <SessionGate>
+        <AppShell />
+      </SessionGate>
+    ),
+    children: [{ path: '/tickets/:reference', element: <TicketPage /> }],
+  },
+]
+
+/** The ticket page beside the panel, counting its reads of the ticket. */
+function stubTicketPage(answers: Array<AnswerStream | Response>) {
+  let reads = 0
+  const calls = stubChat(SUPPORT, answers, (url) => {
+    if (!url.endsWith('/api/tickets/RET-1042')) return undefined
+    reads++
+    return jsonResponse(ticketDetails())
+  })
+  renderRoutes(TICKET_ROUTES, '/tickets/RET-1042')
+  return { calls, reads: () => reads }
+}
+
+const DESK_COUNTS = {
+  all: 50,
+  assignedToMe: 4,
+  myTeam: 1,
+  pastDeadline: 7,
+  dueWithinHour: 3,
+  unansweredCustomerComment: 1,
+  unassigned: 0,
+}
+
+const LIST_ROUTES = [
+  {
+    path: '/',
+    element: (
+      <SessionGate>
+        <AppShell />
+      </SessionGate>
+    ),
+    children: [{ index: true, element: <TicketList /> }],
+  },
+]
+
+/** The ticket list beside the panel, whose Assigned to me count gains a ticket once `change` is called. */
+function stubTicketList(answers: Array<AnswerStream | Response>) {
+  let changed = false
+  stubChat(SUPPORT, answers, (url) => {
+    if (url.endsWith('/api/tickets/counts'))
+      return jsonResponse({ ...DESK_COUNTS, assignedToMe: changed ? 5 : 4 })
+    if (/\/api\/tickets(\?|$)/.test(url))
+      return jsonResponse({ items: [ticketSummary()], total: 1 })
+    if (url.endsWith('/api/teams') || url.endsWith('/api/organizations')) return jsonResponse([])
+    return undefined
+  })
+  renderRoutes(LIST_ROUTES, '/')
+  return {
+    change: () => {
+      changed = true
+    },
+  }
+}
+
+describe('ChatPanel proposed actions', () => {
+  beforeEach(() => {
+    document.cookie = 'XSRF-TOKEN=csrf-chat'
+  })
+
+  afterEach(() => {
+    document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT'
+    vi.unstubAllGlobals()
+  })
+
+  it('draws a proposed action as a card under the answer, once the answer is all there', async () => {
+    const answer = new AnswerStream()
+    stubChat(SUPPORT, [answer])
+    renderRoutes(ROUTES, '/')
+    const panel = await openChat()
+    await ask(panel, 'Comment on RET-1042: looking into it.')
+
+    answer.send({ type: 'tool', tool: 'addComment', arguments: { reference: 'RET-1042' } })
+    answer.send(COMMENT_PROPOSAL)
+    answer.send({ type: 'token', text: 'Confirm the comment on its card.' })
+    await within(panel).findByText('Confirm the comment on its card.', { exact: false })
+    expect(proposalCards(panel)).toEqual([])
+    answer.finish({ type: 'done' })
+
+    const [card] = await waitFor(() => {
+      const cards = proposalCards(panel)
+      expect(cards).toHaveLength(1)
+      return cards
+    })
+    expect(card.dataset.outcome).toBe('waiting')
+    expect(within(card).getByText('Looking into it.')).toBeTruthy()
+    expect(within(card).getByText('Visible to Acme Corp')).toBeTruthy()
+  })
+
+  it('draws no row for a ticket the turn proposes an action on, and keeps the rows of the others', async () => {
+    const answer = new AnswerStream()
+    stubChat(SUPPORT, [answer])
+    renderRoutes(ROUTES, '/')
+    const panel = await openChat()
+    await ask(panel, 'Comment on RET-1042 and tell me about RET-1046.')
+
+    answer.send({
+      type: 'tickets',
+      toolCall: 0,
+      query: null,
+      tickets: [ticketSummary({ reference: 'RET-1042', title: 'Export does not work' }), BREACHED],
+    })
+    answer.send(COMMENT_PROPOSAL)
+    answer.send({ type: 'token', text: 'RET-1042 is ready to confirm; RET-1046 is breached.' })
+    answer.finish({ type: 'done' })
+
+    const rows = await within(panel).findByRole('list', { name: 'Tickets in this answer' })
+    expect(
+      within(rows)
+        .getAllByRole('listitem')
+        .map((row) => row.textContent?.match(/RET-\d+/)?.[0]),
+    ).toEqual(['RET-1046'])
+    await waitFor(() => expect(proposalCards(panel)).toHaveLength(1))
+  })
+
+  it('draws no row list at all when the cards show every ticket the answer names', async () => {
+    const answer = new AnswerStream()
+    stubChat(SUPPORT, [answer])
+    renderRoutes(ROUTES, '/')
+    const panel = await openChat()
+    await ask(panel, 'Comment on RET-1042.')
+
+    answer.send({
+      type: 'tickets',
+      toolCall: 0,
+      query: null,
+      tickets: [ticketSummary({ reference: 'RET-1042', title: 'Export does not work' })],
+    })
+    answer.send(COMMENT_PROPOSAL)
+    answer.send({ type: 'token', text: 'Confirm the comment on RET-1042.' })
+    answer.finish({ type: 'done' })
+
+    await waitFor(() => expect(proposalCards(panel)).toHaveLength(1))
+    expect(answerRows(panel)).toBeNull()
+  })
+
+  it("sends a customer's public comment to support, naming no readers", async () => {
+    const answer = new AnswerStream()
+    stubChat(CUSTOMER, [answer])
+    renderRoutes(ROUTES, '/')
+    const panel = await openChat()
+    await ask(panel, 'Tell them it also fails for Word.')
+    answer.send(COMMENT_PROPOSAL)
+    answer.send({ type: 'token', text: 'Drafted.' })
+    answer.finish({ type: 'done' })
+
+    const [card] = await waitFor(() => {
+      const cards = proposalCards(panel)
+      expect(cards).toHaveLength(1)
+      return cards
+    })
+    expect(within(card).queryByText(/^Visible to/)).toBeNull()
+    expect(within(card).getByRole('button', { name: 'Send to support' })).toBeTruthy()
+  })
+
+  it('shows a card a later turn replaced as superseded, without a click', async () => {
+    const first = new AnswerStream()
+    const second = new AnswerStream()
+    stubChat(SUPPORT, [first, second])
+    renderRoutes(ROUTES, '/')
+    const panel = await openChat()
+    await ask(panel, 'Comment on RET-1042: looking into it.')
+    first.send(COMMENT_PROPOSAL)
+    first.send({ type: 'token', text: 'Drafted.' })
+    first.finish({ type: 'done' })
+    await waitFor(() => expect(proposalCards(panel)).toHaveLength(1))
+
+    await ask(panel, 'Say today instead.')
+    second.send(CORRECTED_PROPOSAL)
+    second.send({ type: 'token', text: 'Drafted again.' })
+    second.finish({ type: 'done' })
+
+    await waitFor(() =>
+      expect(proposalCards(panel).map((card) => card.dataset.outcome)).toEqual([
+        'superseded',
+        'waiting',
+      ]),
+    )
+    const [replaced, latest] = proposalCards(panel)
+    expect(replaced.dataset.receded).toBe('true')
+    expect(within(replaced).getByRole('status').textContent).toBe(
+      'Replaced by the proposed action below. Nothing was written.',
+    )
+    expect(latest.dataset.receded).toBeUndefined()
+  })
+
+  it('asks before a new conversation discards a proposed action still waiting, keeping it by default', async () => {
+    const answer = new AnswerStream()
+    stubChat(SUPPORT, [answer])
+    renderRoutes(ROUTES, '/')
+    const panel = await openChat()
+    await ask(panel, 'Comment on RET-1042: looking into it.')
+    answer.send(COMMENT_PROPOSAL)
+    answer.send({ type: 'token', text: 'Drafted.' })
+    answer.finish({ type: 'done' })
+    await waitFor(() => expect(proposalCards(panel)).toHaveLength(1))
+    const newConversation = within(panel).getByRole('button', { name: 'New conversation' })
+
+    await userEvent.click(newConversation)
+
+    const dialog = await screen.findByRole('dialog', { name: 'Start a new conversation?' })
+    expect(
+      within(dialog).getByText(
+        'A proposed action still waits for your confirmation. A new conversation discards it, and nothing is written.',
+      ),
+    ).toBeTruthy()
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByRole('complementary', { name: 'Chat' })).toBe(panel)
+    expect(proposalCards(panel)).toHaveLength(1)
+
+    await userEvent.click(newConversation)
+    await userEvent.click(await screen.findByRole('button', { name: 'Start over' }))
+
+    expect(panelState()).toBe('empty')
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(panel).getByRole('textbox', { name: 'Your question' }),
+      ),
+    )
+  })
+
+  it('starts a new conversation at once once every proposed action is decided', async () => {
+    const answer = new AnswerStream()
+    stubChat(SUPPORT, [answer, jsonResponse({ type: 'rejected' })])
+    renderRoutes(ROUTES, '/')
+    const panel = await openChat()
+    await ask(panel, 'Comment on RET-1042: looking into it.')
+    answer.send(COMMENT_PROPOSAL)
+    answer.send({ type: 'token', text: 'Drafted.' })
+    answer.finish({ type: 'done' })
+    const [card] = await waitFor(() => {
+      const cards = proposalCards(panel)
+      expect(cards).toHaveLength(1)
+      return cards
+    })
+    await userEvent.click(within(card).getByRole('button', { name: 'Reject' }))
+    await waitFor(() => expect(card.dataset.outcome).toBe('rejected'))
+
+    await userEvent.click(within(panel).getByRole('button', { name: 'New conversation' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(panelState()).toBe('empty')
+  })
+
+  it('refetches the open ticket page when the chat changed that ticket', async () => {
+    const answer = new AnswerStream()
+    const page = stubTicketPage([answer])
+    await screen.findByRole('heading', { level: 1, name: 'RET-1042 · Export does not work' })
+    expect(page.reads()).toBe(1)
+    const panel = await openChat()
+    await ask(panel, 'Assign RET-1042 to me.')
+
+    answer.send({ type: 'tool', tool: 'assignTicket', arguments: { reference: 'RET-1042' } })
+    answer.send({ type: 'ticketChanged', reference: 'RET-1042' })
+
+    await waitFor(() => expect(page.reads()).toBe(2))
+    answer.finish({ type: 'done' })
+  })
+
+  it('refetches the open ticket page once a confirmation is done', async () => {
+    const answer = new AnswerStream()
+    const page = stubTicketPage([answer, jsonResponse({ type: 'done', reference: 'RET-1042' })])
+    await screen.findByRole('heading', { level: 1, name: 'RET-1042 · Export does not work' })
+    const panel = await openChat()
+    await ask(panel, 'Comment on RET-1042: looking into it.')
+    answer.send(COMMENT_PROPOSAL)
+    answer.send({ type: 'token', text: 'Drafted.' })
+    answer.finish({ type: 'done' })
+    const [card] = await waitFor(() => {
+      const cards = proposalCards(panel)
+      expect(cards).toHaveLength(1)
+      return cards
+    })
+    expect(page.reads()).toBe(1)
+
+    await userEvent.click(within(card).getByRole('button', { name: 'Send to Acme Corp' }))
+
+    await waitFor(() => expect(card.dataset.outcome).toBe('done'))
+    expect(page.calls.at(-1)).toMatchObject({
+      method: 'POST',
+      conversationId: page.calls[0].conversationId,
+    })
+    await waitFor(() => expect(page.reads()).toBe(2))
+  })
+
+  it('refetches the view counts when the chat changed a ticket', async () => {
+    const answer = new AnswerStream()
+    const list = stubTicketList([answer])
+    await screen.findByRole('button', { name: 'Assigned to me, 4 tickets' })
+    const panel = await openChat()
+    await ask(panel, 'Assign RET-1042 to me.')
+
+    answer.send({ type: 'tool', tool: 'assignTicket', arguments: { reference: 'RET-1042' } })
+    list.change()
+    answer.send({ type: 'ticketChanged', reference: 'RET-1042' })
+
+    expect(await screen.findByRole('button', { name: 'Assigned to me, 5 tickets' })).toBeTruthy()
+    answer.finish({ type: 'done' })
+  })
+
+  it('refetches the view counts once a confirmation is done', async () => {
+    const answer = new AnswerStream()
+    const list = stubTicketList([answer, jsonResponse({ type: 'done', reference: 'RET-1042' })])
+    await screen.findByRole('button', { name: 'Assigned to me, 4 tickets' })
+    const panel = await openChat()
+    await ask(panel, 'Comment on RET-1042: looking into it.')
+    answer.send(COMMENT_PROPOSAL)
+    answer.send({ type: 'token', text: 'Drafted.' })
+    answer.finish({ type: 'done' })
+    const [card] = await waitFor(() => {
+      const cards = proposalCards(panel)
+      expect(cards).toHaveLength(1)
+      return cards
+    })
+    list.change()
+
+    await userEvent.click(within(card).getByRole('button', { name: 'Send to Acme Corp' }))
+
+    await waitFor(() => expect(card.dataset.outcome).toBe('done'))
+    expect(await screen.findByRole('button', { name: 'Assigned to me, 5 tickets' })).toBeTruthy()
+  })
+})

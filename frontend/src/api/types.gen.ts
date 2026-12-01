@@ -109,6 +109,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chat/conversations/{conversationId}/proposals/{proposalId}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm a proposed action, which then runs as the signed-in user
+         * @description The outcome says what happened; a repeated confirmation answers the same outcome.
+         */
+        post: operations["confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/conversations/{conversationId}/proposals/{proposalId}/rejection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a proposed action, which then never runs
+         * @description The outcome says what happened: rejected, or the outcome of a decision made before; a later confirmation answers rejected.
+         */
+        post: operations["reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chat/models": {
         parameters: {
             query?: never;
@@ -344,6 +384,23 @@ export interface components {
             /** @description An internal note, visible to support staff only; false when absent */
             internal?: boolean;
         };
+        ChatConfirmationEvent: {
+            action: components["schemas"]["ProposedAction"];
+            /**
+             * Format: date-time
+             * @description When the proposed action expires undecided
+             */
+            expiresAt: string;
+            /** Format: uuid */
+            proposalId: string;
+            /** @description The proposed actions of earlier turns this one replaces */
+            supersedes: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "confirmation";
+        };
         ChatDoneEvent: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -353,14 +410,14 @@ export interface components {
         };
         ChatErrorEvent: {
             /** @enum {string} */
-            code: "rate-limited" | "unavailable" | "timeout" | "guardrails-blocked" | "failed";
+            code: "rate-limited" | "unavailable" | "timeout" | "guardrails-blocked" | "turn-budget-exceeded" | "failed";
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             type: "error";
         };
-        ChatEvent: components["schemas"]["ChatReasoningEvent"] | components["schemas"]["ChatToolCallStartedEvent"] | components["schemas"]["ChatToolCallEvent"] | components["schemas"]["ChatTicketsEvent"] | components["schemas"]["ChatTokenEvent"] | components["schemas"]["ChatDoneEvent"] | components["schemas"]["ChatErrorEvent"];
+        ChatEvent: components["schemas"]["ChatReasoningEvent"] | components["schemas"]["ChatToolCallStartedEvent"] | components["schemas"]["ChatToolCallEvent"] | components["schemas"]["ChatTicketsEvent"] | components["schemas"]["ChatTokenEvent"] | components["schemas"]["ChatDoneEvent"] | components["schemas"]["ChatErrorEvent"] | components["schemas"]["ChatTicketChangedEvent"] | components["schemas"]["ChatConfirmationEvent"];
         ChatMessageRequest: {
             /**
              * @description The ticket open on the user's page when they asked, which "this ticket" in the question means; absent on any other page
@@ -382,6 +439,7 @@ export interface components {
             type: "reasoning";
         };
         ChatSettings: {
+            actionsStopped: boolean;
             appLlmSpansExported: boolean;
             appTracesExported: boolean;
             /** @enum {string} */
@@ -393,6 +451,7 @@ export interface components {
             reasoning: "OFF" | "MEDIUM" | "HIGH";
         };
         ChatSettingsChange: {
+            actionsStopped?: boolean;
             appLlmSpansExported?: boolean;
             appTracesExported?: boolean;
             fallback?: string;
@@ -400,6 +459,15 @@ export interface components {
             model?: string;
             presidioInApp?: boolean;
             reasoning?: string;
+        };
+        ChatTicketChangedEvent: {
+            /** @example RET-1042 */
+            reference: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "ticketChanged";
         };
         ChatTicketListQuery: {
             /** Format: uuid */
@@ -551,6 +619,97 @@ export interface components {
             /** Format: uri */
             type?: string;
         };
+        ProposalConflict: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "conflict";
+        };
+        ProposalDone: {
+            /** @example RET-1042 */
+            reference: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "done";
+        };
+        ProposalExpired: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "expired";
+        };
+        ProposalOutcome: components["schemas"]["ProposalDone"] | components["schemas"]["ProposalConflict"] | components["schemas"]["ProposalRefused"] | components["schemas"]["ProposalRejected"] | components["schemas"]["ProposalSuperseded"] | components["schemas"]["ProposalExpired"];
+        ProposalRefused: {
+            /** @example ticket/closed */
+            code: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "refused";
+        };
+        ProposalRejected: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "rejected";
+        };
+        ProposalSuperseded: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "superseded";
+        };
+        ProposedAction: components["schemas"]["ProposedRaise"] | components["schemas"]["ProposedClose"] | components["schemas"]["ProposedComment"];
+        ProposedClose: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            operation: "close";
+            /** @example RET-1042 */
+            reference: string;
+            resolution: string | null;
+            /** @enum {string} */
+            status: "NEW" | "IN_PROGRESS" | "WAITING_FOR_CUSTOMER" | "RESOLVED" | "CLOSED";
+            /** @example Export to PDF fails */
+            title: string;
+        };
+        ProposedComment: {
+            body: string;
+            internal: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            operation: "comment";
+            /** @example Acme Corp */
+            organization: string;
+            /** @example RET-1042 */
+            reference: string;
+            /** @enum {string} */
+            status: "NEW" | "IN_PROGRESS" | "WAITING_FOR_CUSTOMER" | "RESOLVED" | "CLOSED";
+            /** @example Export to PDF fails */
+            title: string;
+        };
+        ProposedRaise: {
+            /** @enum {string|null} */
+            category: "BUG" | "QUESTION" | "FEATURE_REQUEST" | null;
+            description: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            operation: "raise";
+            /** @example Export to PDF fails */
+            title: string;
+        };
         ResponseSla: {
             breached: boolean;
             /** Format: date-time */
@@ -645,10 +804,16 @@ export interface components {
             unassigned: number;
         };
         TicketDetails: {
+            /** @description What the caller may do to the ticket in its current status */
+            allowedActions: ("EDIT_CONTENT" | "CHANGE_STATUS" | "CLASSIFY" | "ASSIGN" | "COMMENT" | "ADD_INTERNAL_NOTE" | "CLOSE" | "LINK")[];
             comments: components["schemas"]["TicketComment"][];
             description: string;
+            /** @description Whether the caller may edit the ticket's fields, which needs CHANGE_STATUS, CLASSIFY and ASSIGN at once */
+            fieldsEditable: boolean;
             history: components["schemas"]["TicketAuditEntry"][];
             links: components["schemas"]["TicketLink"][];
+            /** @description The statuses the caller may change the ticket to; closing is its own action */
+            nextStatuses: ("NEW" | "IN_PROGRESS" | "WAITING_FOR_CUSTOMER" | "RESOLVED" | "CLOSED")[];
             resolution: string | null;
             summary: components["schemas"]["TicketSummary"];
             /**
@@ -994,6 +1159,106 @@ export interface operations {
             };
             /** @description Problem type slug: validation (errors[].code field.required, field.too-long or field.invalid) */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The outcome */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalOutcome"];
+                };
+            };
+            /** @description Problem type slug: malformed-request (a conversationId or proposalId that is not a UUID) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Problem type slug: auth/unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Problem type slug: auth/forbidden (missing CSRF token) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The outcome */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalOutcome"];
+                };
+            };
+            /** @description Problem type slug: malformed-request (a conversationId or proposalId that is not a UUID) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Problem type slug: auth/unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Problem type slug: auth/forbidden (missing CSRF token) */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

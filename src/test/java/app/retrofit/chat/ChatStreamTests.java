@@ -8,14 +8,8 @@ import static app.retrofit.chat.ScriptedChatModel.untilCancelled;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
-import java.io.BufferedReader;
-import java.io.EOFException;
-import java.io.IOException;
-import java.io.InputStreamReader;
 import java.net.ConnectException;
-import java.net.Socket;
 import java.net.SocketTimeoutException;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -26,12 +20,14 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -363,10 +359,11 @@ class ChatStreamTests extends ChatServerContext {
 				.doesNotContain("Endless question", "Streaming");
 	}
 
-	/// Everything before the latest message is the same for every caller and every turn (chat ADR 0008): the system
-	/// prompt word for word, the tools sorted by name, and the earlier turns without their context blocks.
+	/// Everything before the latest message is the same for every turn of a prompt variant (chat ADR 0008 and 0024):
+	/// the system prompt word for word, the tools sorted by name, and the earlier turns without their context blocks.
+	/// A customer's and a support staff member's variant start with the common part and differ after it.
 	@Test
-	void theContextBlockIsOnlyInTheLatestMessageAndTheSystemPromptIsTheSameForEveryone() {
+	void theContextBlockIsOnlyInTheLatestMessageAndTheSystemPromptIsTheVariantsForEveryTurn() {
 		var customer = login(users.create(Role.USER));
 		var support = login(users.create(Role.SUPPORT));
 		var conversation = UUID.randomUUID();
@@ -380,7 +377,10 @@ class ChatStreamTests extends ChatServerContext {
 		ask(customer, conversation, "Second question");
 		var followUp = model.prompts().getFirst();
 
-		assertThat(customerPrompt.getSystemMessage().getText()).isEqualTo(supportPrompt.getSystemMessage().getText())
+		assertThat(customerPrompt.getSystemMessage().getText()).isEqualTo(followUp.getSystemMessage().getText())
+				.isNotEqualTo(supportPrompt.getSystemMessage().getText())
+				.startsWith("You are the support assistant of Retrofit Support");
+		assertThat(supportPrompt.getSystemMessage().getText())
 				.startsWith("You are the support assistant of Retrofit Support");
 		assertThat(customerPrompt.getUserMessage().getText())
 				.matches(Pattern.compile("""
@@ -399,7 +399,76 @@ class ChatStreamTests extends ChatServerContext {
 				.hasSize(1);
 		assertThat(((ToolCallingChatOptions) followUp.getOptions()).getToolCallbacks()
 				.stream().map(tool -> tool.getToolDefinition().name()))
-				.containsExactly("getTicket", "searchTickets");
+				.containsExactly("addComment", "closeTicket", "getTicket", "raiseTicket", "searchTickets");
+	}
+
+	/// A model reads the name of a write tool it was not given as a tool it may call, and such a call ends the turn as
+	/// `failed` (chat ADR 0024). So a question's system prompt names no write tool the question lacks: a customer's
+	/// reads nothing of `assignTicket`, a support staff member's nothing of `raiseTicket`, and neither names one
+	/// while the chat's actions are stopped.
+	@Test
+	void theSystemPromptNamesNoWriteToolTheQuestionIsNotGiven() {
+		var customer = login(users.create(Role.USER));
+		var support = login(users.create(Role.SUPPORT));
+		model.script(answer("A customer's answer."));
+		ask(customer, "A customer's question");
+		var customerPrompt = model.prompts().getFirst();
+		model.script(answer("A support answer."));
+		ask(support, "A support question");
+		var supportPrompt = model.prompts().getFirst();
+		storeActionsStopped(true);
+		model.script(answer("A stopped answer."));
+		ask(support, "A stopped question");
+		var stoppedPrompt = model.prompts().getFirst();
+
+		assertThat(writeToolsNamedIn(customerPrompt)).containsExactlyInAnyOrder("raiseTicket", "closeTicket",
+				"addComment").isSubsetOf(toolsOf(customerPrompt));
+		assertThat(writeToolsNamedIn(supportPrompt)).containsExactlyInAnyOrder("closeTicket", "addComment",
+				"assignTicket").isSubsetOf(toolsOf(supportPrompt));
+		assertThat(writeToolsNamedIn(stoppedPrompt)).isEmpty();
+		assertThat(toolsOf(stoppedPrompt)).containsExactly("getTicket", "searchTickets");
+	}
+
+	private static List<String> writeToolsNamedIn(Prompt prompt) {
+		return Stream.of(TicketWriteTools.RAISE_TICKET, TicketWriteTools.CLOSE_TICKET, TicketWriteTools.ADD_COMMENT,
+				TicketWriteTools.ASSIGN_TICKET).filter(prompt.getSystemMessage().getText()::contains).toList();
+	}
+
+	private static List<String> toolsOf(Prompt prompt) {
+		return ((ToolCallingChatOptions) prompt.getOptions()).getToolCallbacks()
+				.stream()
+				.map(tool -> tool.getToolDefinition().name())
+				.toList();
+	}
+
+	/// While support staff have stopped the chat's actions, the system prompt tells the model that it changes nothing
+	/// and what to answer instead, and the context block stays as it is with the actions allowed (chat ADR 0022 and
+	/// 0024).
+	@Test
+	void whileTheActionsAreStoppedTheSystemPromptTellsTheModelThatTheChatChangesNothing() {
+		var customer = login(users.create(Role.USER));
+		storeActionsStopped(true);
+		model.script(answer("The chat cannot change tickets right now."));
+		ask(customer, "Close RET-1042");
+		var stopped = model.prompts().getFirst();
+		storeActionsStopped(false);
+		model.script(answer("Confirm the close on the card."));
+		ask(customer, "Close RET-1042");
+		var allowed = model.prompts().getFirst();
+
+		assertThat(stopped.getUserMessage().getText())
+				.matches(Pattern.compile("""
+						<context>
+						Signed in: a customer of the organization Test Organization [0-9a-f]+
+						Current time: \\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ
+						Interface language: pl
+						</context>
+						Close RET-1042""", Pattern.DOTALL));
+		assertThat(stopped.getSystemMessage().getText()).endsWith("""
+				- The chat's actions are stopped right now, by support staff: you have no tool that changes a ticket and no
+				  card to offer. To a user who asks for a change, say only that the chat cannot change tickets right now.
+				""");
+		assertThat(allowed.getSystemMessage().getText()).doesNotContain("actions are stopped");
 	}
 
 	/// The ticket open on the user's page goes with the question as a `<page>` block, after the context block, and
@@ -442,65 +511,6 @@ class ChatStreamTests extends ChatServerContext {
 				.retrieve()
 				.toBodilessEntity();
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
-	}
-
-	/// A question's stream read off a plain socket, which closing drops as a browser drops a stopped `fetch`.
-	private static final class OpenStream implements AutoCloseable {
-
-		private final Socket socket;
-
-		private final BufferedReader reader;
-
-		OpenStream(int port, String session, CsrfPair csrf, UUID conversationId, String text) throws IOException {
-			socket = new Socket("localhost", port);
-			socket.setSoTimeout(10_000);
-			var body = JSON.writeValueAsString(Map.of("text", text)).getBytes(StandardCharsets.UTF_8);
-			var request = "POST /api/chat/conversations/" + conversationId + "/messages HTTP/1.1\r\n"
-					+ "Host: localhost:" + port + "\r\n"
-					+ "Cookie: " + csrf.cookie() + "; SESSION=" + session + "\r\n"
-					+ "X-XSRF-TOKEN: " + csrf.header() + "\r\n"
-					+ "Accept: text/event-stream\r\n"
-					+ "Content-Type: application/json\r\n"
-					+ "Content-Length: " + body.length + "\r\n\r\n";
-			var out = socket.getOutputStream();
-			out.write(request.getBytes(StandardCharsets.US_ASCII));
-			out.write(body);
-			out.flush();
-			reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
-		}
-
-		String status() throws IOException {
-			return reader.readLine();
-		}
-
-		/// The name of the next event, skipping the headers and the chunk framing.
-		String nextEvent() throws IOException {
-			for (var line = reader.readLine(); line != null; line = reader.readLine()) {
-				if (line.startsWith("event:")) {
-					return line.substring("event:".length());
-				}
-			}
-			throw new EOFException("The stream ended without an event");
-		}
-
-		/// The data of the next event named `name`, skipping the events before it.
-		JsonNode nextData(String name) throws IOException {
-			while (!nextEvent().equals(name)) {
-				// skipped
-			}
-			for (var line = reader.readLine(); line != null; line = reader.readLine()) {
-				if (line.startsWith("data:")) {
-					return JSON.readTree(line.substring("data:".length()));
-				}
-			}
-			throw new EOFException("The event " + name + " has no data");
-		}
-
-		@Override
-		public void close() throws IOException {
-			socket.close();
-		}
-
 	}
 
 	private static long occurrences(CapturedOutput output, String text) {

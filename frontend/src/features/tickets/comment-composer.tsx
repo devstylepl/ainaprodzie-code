@@ -17,18 +17,20 @@ const SEND_KEYS = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘ Enter' : 'C
 /**
  * The comment box under the conversation. Support writes public comments or
  * internal notes, also on a closed ticket; a customer writes public comments
- * only, and on a closed ticket sees why it cannot write instead, with a link
- * to raise a new ticket to follow up. Every part of the box names who will
- * read it: the mode, the label, the placeholder and the send button, and a
- * note is drawn dashed in amber, like a note in the conversation. The draft survives leaving the ticket, and Ctrl+Enter (⌘
- * Enter) sends it. It stays mounted when the ticket closes under it, so the
- * reason a send failed stays on screen beside that notice.
+ * only. A reader who may not comment is a customer on a closed ticket, and
+ * sees why instead, with a link to raise a new ticket to follow up. Every
+ * part of the box names who will read it: the mode, the label, the
+ * placeholder and the send button, and a note is drawn dashed in amber,
+ * like a note in the conversation. The draft survives leaving
+ * the ticket, and Ctrl+Enter (⌘ Enter) sends it. It stays mounted when the
+ * ticket closes under it, so the reason a send failed stays on screen beside
+ * that notice.
  */
 export function CommentComposer(props: {
   reference: string
   organization: string
-  closed: boolean
-  isSupport: boolean
+  mayComment: boolean
+  mayAddNote: boolean
   write: TicketWrites['comment']
 }) {
   const { t } = useTranslation('common')
@@ -38,7 +40,9 @@ export function CommentComposer(props: {
   const form = useRef<HTMLFormElement>(null)
   const { body } = draft
 
-  const internal = props.isSupport && draft.note
+  const note = draft.note
+  // A drafted note stays a note when adding one stops being allowed: the server refuses it instead of publishing it.
+  const choosesMode = props.mayAddNote || note
 
   const focusBody = () => document.getElementById(BODY_ID)?.focus()
 
@@ -67,7 +71,7 @@ export function CommentComposer(props: {
     }
     setBodyError(undefined)
     props.write.add(
-      { body, internal },
+      { body, internal: note },
       {
         fields: { body: showBodyError },
         onSuccess: () => {
@@ -84,7 +88,7 @@ export function CommentComposer(props: {
     submit()
   }
 
-  if (props.closed && !props.isSupport) {
+  if (!props.mayComment) {
     return (
       <Box borderTopWidth="1px" borderTopStyle="dashed" borderColor="border" mt="18px" pt="18px">
         <Text
@@ -107,13 +111,13 @@ export function CommentComposer(props: {
   }
 
   const audience = { organization: props.organization }
-  const copy = !props.isSupport
+  const copy = !choosesMode
     ? {
         label: t('tickets.composer.label', audience),
         placeholder: t('tickets.composer.placeholder'),
         send: t('tickets.composer.send', audience),
       }
-    : internal
+    : note
       ? {
           label: t('tickets.composer.noteLabel'),
           placeholder: t('tickets.composer.notePlaceholder'),
@@ -136,7 +140,7 @@ export function CommentComposer(props: {
       mt="18px"
       pt="18px"
     >
-      {props.isSupport && (
+      {choosesMode && (
         <Box mb="10px">
           <SegmentedToggle
             label={t('tickets.composer.mode')}
@@ -145,7 +149,7 @@ export function CommentComposer(props: {
               { value: 'public', label: t('tickets.composer.publicComment') },
               { value: 'note', label: t('tickets.composer.internalNote') },
             ]}
-            value={internal ? 'note' : 'public'}
+            value={note ? 'note' : 'public'}
             onChange={changeMode}
           />
         </Box>
@@ -167,10 +171,10 @@ export function CommentComposer(props: {
                 if (!props.write.pending) submit()
               }
             }}
-            data-note={internal ? 'true' : undefined}
-            bg={internal ? 'amber.subtle' : 'bg.panel'}
-            borderStyle={internal ? 'dashed' : 'solid'}
-            borderColor={internal ? 'amber.border' : undefined}
+            data-note={note ? 'true' : undefined}
+            bg={note ? 'amber.subtle' : 'bg.panel'}
+            borderStyle={note ? 'dashed' : 'solid'}
+            borderColor={note ? 'amber.border' : undefined}
           />
         )}
       </FormField>

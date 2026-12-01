@@ -99,6 +99,49 @@ class ChatController {
 		return chat.ask(question).map(event -> ServerSentEvent.builder(event).event(event.type()).build());
 	}
 
+	@Operation(summary = "Confirm a proposed action, which then runs as the signed-in user",
+			description = "The outcome says what happened; a repeated confirmation answers the same outcome.")
+	@ApiResponse(responseCode = "200", description = "The outcome",
+			content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+					schema = @Schema(implementation = ProposalOutcome.class)))
+	@ApiResponse(responseCode = "400", description = "Problem type slug: malformed-request (a conversationId or "
+			+ "proposalId that is not a UUID)",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "401", description = "Problem type slug: auth/unauthenticated",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "403", description = "Problem type slug: auth/forbidden (missing CSRF token)",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class)))
+	@PostMapping("/{conversationId}/proposals/{proposalId}/confirmation")
+	ProposalOutcome confirm(Authentication authentication, @PathVariable UUID conversationId,
+			@PathVariable UUID proposalId) {
+		return chat.confirm(callerId(authentication), conversationId, proposalId);
+	}
+
+	@Operation(summary = "Reject a proposed action, which then never runs",
+			description = "The outcome says what happened: rejected, or the outcome of a decision made before; a "
+					+ "later confirmation answers rejected.")
+	@ApiResponse(responseCode = "200", description = "The outcome",
+			content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+					schema = @Schema(implementation = ProposalOutcome.class)))
+	@ApiResponse(responseCode = "400", description = "Problem type slug: malformed-request (a conversationId or "
+			+ "proposalId that is not a UUID)",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "401", description = "Problem type slug: auth/unauthenticated",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "403", description = "Problem type slug: auth/forbidden (missing CSRF token)",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class)))
+	@PostMapping("/{conversationId}/proposals/{proposalId}/rejection")
+	ProposalOutcome reject(Authentication authentication, @PathVariable UUID conversationId,
+			@PathVariable UUID proposalId) {
+		return chat.reject(callerId(authentication), conversationId, proposalId);
+	}
+
 	@Operation(summary = "Forget a conversation of the signed-in user")
 	@ApiResponse(responseCode = "204", description = "Forgotten, or never started")
 	@ApiResponse(responseCode = "400", description = "Problem type slug: malformed-request (a conversationId that is "

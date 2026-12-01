@@ -55,6 +55,17 @@ Decisions: `docs/adr/chat/`.
 - **Privacy:** support staff decide on the Settings page how much the app protects. With "Mask personal data in the app" on, the model reads personal data as placeholders and the app's traces leave masked; off, as on a fresh database, only LiteLLM's guardrail masks pattern data, such as e-mail addresses, before the provider, never names. The app's traces leave only while support staff allow them, and LiteLLM's traces and logs carry the prompts and answers as the provider receives them.
 - **Ticket text is data:** titles, descriptions and comments are written by customers, and the seed includes prompt-injection attempts the chat must report, not follow.
 
+### Chat that performs operations (lesson 2)
+
+Decisions: chat ADRs 0011 and 0012.
+
+- **What:** a customer raises a ticket, closes their own and comments; support staff comment or add an internal note, assign and close a resolved ticket. The chat offers only what the user's role and the ticket's allowed actions permit, and says "you cannot" before trying.
+- **Confirmation (product commitment):** a new ticket, a close, a public comment and an internal note appear as a card in the conversation, showing exactly what will be written; nothing happens until the user confirms it there. An internal note looks unmistakably different from a public comment. An assignment happens at once, because it can be changed back.
+- **Card outcomes:** done (with a link to the ticket), rejected, changed since the proposal, refused, replaced by a corrected proposal, expired. None of them is an error state of the chat.
+- **Stop:** support staff can stop the chat's actions from the Settings page at once; the chat then reads tickets and answers, changes nothing, and refuses the confirmation of any card still waiting, one proposed before the stop included. Decision: chat ADR 0022.
+- **Turn budget:** one question may cost only so much in model calls. A turn that has spent its budget ends before the next tools run, with a message that asks for a narrower question and no Try again; an answer already on its way is never cut. Decision: chat ADR 0023.
+- **The page follows the chat:** when the chat changes a ticket, the open ticket page and the list show the change without a reload.
+
 ## Brand Commitments
 
 - The product name in the UI is **Retrofit**. The fictional project-management SaaS that customers use stays unnamed or generic; do not invent a brand for it.

@@ -25,8 +25,9 @@ import tools.jackson.databind.node.ArrayNode;
 
 /// Adds what Spring AI leaves out to the spans of the chat's questions (chat ADR 0007): the prompt's name and version
 /// (chat ADR 0008), the conversation as `session.id`, the caller's id as `user.id`, the texts as [TraceText]
-/// attributes, which [MaskingSpanExporter] masks before they leave the app, and the OpenInference span kind, without
-/// which Phoenix lists a span's kind as unknown.
+/// attributes, which [MaskingSpanExporter] masks before they leave the app, the OpenInference span kind, without
+/// which Phoenix lists a span's kind as unknown, and on the turn's span what the turn cost against its budget (chat
+/// ADR 0023).
 ///
 /// While the stored `appLlmSpansExported` is off, a model call's span is a `CHAIN` without its token counts and model
 /// names, so only LiteLLM's span of the call counts its tokens and cost (chat ADR 0016). The filter must run after
@@ -43,12 +44,12 @@ final class ChatTraceContentFilter implements ObservationFilter {
 			"gen_ai.usage.total_tokens", "gen_ai.usage.cache_read.input_tokens",
 			"gen_ai.usage.cache_creation.input_tokens", "gen_ai.request.model", "gen_ai.response.model");
 
-	private final SystemPrompt systemPrompt;
+	/// What the model calls of a turn cost, in US dollars, on the turn's span.
+	static final String TURN_COST = "retrofit.chat.turn.cost";
 
 	private final JsonMapper json;
 
-	ChatTraceContentFilter(SystemPrompt systemPrompt, JsonMapper json) {
-		this.systemPrompt = systemPrompt;
+	ChatTraceContentFilter(JsonMapper json) {
 		this.json = json;
 	}
 
@@ -64,7 +65,10 @@ final class ChatTraceContentFilter implements ObservationFilter {
 			return context;
 		}
 		switch (context) {
-			case ChatClientObservationContext client -> add(client, SPAN_KIND, "CHAIN");
+			case ChatClientObservationContext client -> {
+				add(client, SPAN_KIND, "CHAIN");
+				addTurnBudget(client);
+			}
 			case ChatModelObservationContext model -> {
 				if (!question.llmSpanExported()) {
 					add(model, SPAN_KIND, "CHAIN");
@@ -89,8 +93,10 @@ final class ChatTraceContentFilter implements ObservationFilter {
 			default -> {
 			}
 		}
-		add(context, "retrofit.prompt.name", systemPrompt.name());
-		add(context, "retrofit.prompt.version", systemPrompt.version());
+		if (question.prompt() != null) {
+			add(context, "retrofit.prompt.name", question.prompt().name());
+			add(context, "retrofit.prompt.version", question.prompt().version());
+		}
 		add(context, "session.id", question.conversationId());
 		if (question.callerId() != null) {
 			add(context, "user.id", question.callerId().toString());
@@ -98,8 +104,23 @@ final class ChatTraceContentFilter implements ObservationFilter {
 		return context;
 	}
 
+	/// The ChatClient span is the turn's span, one per question: it carries what the turn's model calls cost and the
+	/// turn budget, in US dollars, and a turn the budget stopped carries the error code too (chat ADR 0023).
+	private static void addTurnBudget(ChatClientObservationContext client) {
+		var turn = ChatTurn.find(client.getRequest());
+		if (turn == null) {
+			return;
+		}
+		add(client, TURN_COST, turn.cost().toPlainString());
+		add(client, "retrofit.chat.turn.budget", turn.budget().toPlainString());
+		if (client.getError() instanceof ChatErrors.TurnBudgetExceeded) {
+			add(client, "error.type", ChatErrorCode.TURN_BUDGET_EXCEEDED.code());
+		}
+	}
+
 	/// What a span knows of the question it belongs to.
-	private record Question(String conversationId, @Nullable UUID callerId, boolean llmSpanExported) {
+	private record Question(String conversationId, @Nullable UUID callerId, boolean llmSpanExported,
+			@Nullable SystemPrompt prompt) {
 	}
 
 	/// The chat client call this observation is part of, itself or an ancestor, when it is a question of the chat:
@@ -110,7 +131,9 @@ final class ChatTraceContentFilter implements ObservationFilter {
 					&& client.getRequest().context().get(ChatMemory.CONVERSATION_ID) instanceof String conversationId) {
 				var turn = ChatTurn.find(client.getRequest());
 				var llmSpan = !Boolean.FALSE.equals(client.getRequest().context().get(ChatService.LLM_SPANS_EXPORTED));
-				return new Question(conversationId, turn == null ? null : turn.caller().id(), llmSpan);
+				var prompt = client.getRequest().context().get(ChatService.PROMPT) instanceof SystemPrompt asked
+						? asked : null;
+				return new Question(conversationId, turn == null ? null : turn.caller().id(), llmSpan, prompt);
 			}
 		}
 		return null;

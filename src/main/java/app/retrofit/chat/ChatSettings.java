@@ -14,12 +14,15 @@ import io.swagger.v3.oas.annotations.media.Schema;
 /// `model` is the LiteLLM alias every question goes to, one of `retrofit.chat.models`, `fallback` says when a
 /// question goes to that alias's fallback model instead (chat ADR 0019), and `reasoning` whether a question asks the
 /// model to reason before it answers (chat ADR 0020).
+/// `actionsStopped` stops the chat's actions: a question gets no write tool and a confirmation is refused, so the chat
+/// reads tickets and answers and changes nothing (chat ADR 0022).
 record ChatSettings(@Schema(requiredMode = REQUIRED) boolean appTracesExported,
 		@Schema(requiredMode = REQUIRED) boolean gatewayTracesJoined,
 		@Schema(requiredMode = REQUIRED) boolean appLlmSpansExported,
 		@Schema(requiredMode = REQUIRED) boolean presidioInApp, @Schema(requiredMode = REQUIRED) String model,
 		@Schema(requiredMode = REQUIRED) Fallback fallback,
-		@Schema(requiredMode = REQUIRED) ReasoningEffort reasoning) {
+		@Schema(requiredMode = REQUIRED) ReasoningEffort reasoning,
+		@Schema(requiredMode = REQUIRED) boolean actionsStopped) {
 
 	/// Whether the model calls carry the question's `traceparent`.
 	boolean traceparentSent() {

@@ -2,6 +2,7 @@ package app.retrofit.chat;
 
 import java.io.IOException;
 import java.io.InterruptedIOException;
+import java.math.BigDecimal;
 import java.net.http.HttpTimeoutException;
 import java.util.concurrent.TimeoutException;
 
@@ -30,6 +31,9 @@ final class ChatErrors {
 		var io = false;
 		for (@Nullable Throwable cause = failure; cause != null; cause = cause.getCause()) {
 			switch (cause) {
+				case TurnBudgetExceeded _ -> {
+					return ChatErrorCode.TURN_BUDGET_EXCEEDED;
+				}
 				case RateLimitException _ -> {
 					return ChatErrorCode.RATE_LIMITED;
 				}
@@ -56,6 +60,16 @@ final class ChatErrors {
 	private static boolean blockedByGuardrail(BadRequestException refusal) {
 		var message = refusal.getMessage();
 		return message != null && message.startsWith(BLOCKED_BY_GUARDRAIL);
+	}
+
+	/// The turn spent its budget, and its model asked for more tools (chat ADR 0023).
+	static final class TurnBudgetExceeded extends RuntimeException {
+
+		TurnBudgetExceeded(BigDecimal cost, BigDecimal budget) {
+			super("The turn's model calls cost " + cost.toPlainString() + " of its budget of "
+					+ budget.toPlainString() + " US dollars");
+		}
+
 	}
 
 	/// The model's answer cannot be shown: it has no text, or the model hit the tool-call limit.

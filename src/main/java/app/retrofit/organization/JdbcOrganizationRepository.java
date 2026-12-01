@@ -36,27 +36,31 @@ class JdbcOrganizationRepository {
 				.optional();
 	}
 
-	List<String> findAllDisplayNames() {
-		return jdbc.sql("SELECT DISTINCT display_name FROM app_user ORDER BY display_name")
-				.query(String.class)
+	List<Person> findAllPeople() {
+		return jdbc.sql("SELECT id, display_name FROM app_user ORDER BY display_name, id")
+				.query(JdbcOrganizationRepository::mapPerson)
 				.list();
 	}
 
-	List<String> findDisplayNamesOfOrganizationAndSupport(UUID organizationId) {
+	List<Person> findPeopleOfOrganizationAndSupport(UUID organizationId) {
 		return jdbc.sql("""
-				SELECT DISTINCT display_name
+				SELECT id, display_name
 				FROM app_user
 				WHERE organization_id = :organizationId OR 'SUPPORT' = ANY (roles)
-				ORDER BY display_name
+				ORDER BY display_name, id
 				""")
 				.param("organizationId", organizationId)
-				.query(String.class)
+				.query(JdbcOrganizationRepository::mapPerson)
 				.list();
 	}
 
 	private static Organization mapRow(ResultSet rs, int rowNum) throws SQLException {
 		return new Organization(rs.getObject("id", UUID.class), rs.getString("name"),
 				rs.getInt("first_response_sla_minutes"));
+	}
+
+	private static Person mapPerson(ResultSet rs, int rowNum) throws SQLException {
+		return new Person(rs.getObject("id", UUID.class), rs.getString("display_name"));
 	}
 
 }

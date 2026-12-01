@@ -8,14 +8,23 @@ import { riseIn } from './chat-motion.ts'
 type Role = SessionUser['roles'][number]
 
 const PROMPT_KEYS: Record<Role, string[]> = {
-  USER: ['prompts.USER.waiting', 'prompts.USER.oldest', 'prompts.USER.resolved'],
-  SUPPORT: ['prompts.SUPPORT.breached', 'prompts.SUPPORT.assigned', 'prompts.SUPPORT.organization'],
+  USER: ['prompts.USER.waiting', 'prompts.USER.resolved', 'prompts.USER.raise'],
+  SUPPORT: ['prompts.SUPPORT.breached', 'prompts.SUPPORT.organization', 'prompts.SUPPORT.note'],
+}
+
+const HINT_KEYS: Record<Role, string[]> = {
+  USER: ['empty.hint.USER'],
+  SUPPORT: ['empty.hint.SUPPORT'],
 }
 
 /** Questions about the ticket open beside the chat, which the question is sent with. */
 const TICKET_PROMPT_KEYS: Record<Role, string[]> = {
   USER: ['ticketPrompts.USER.status'],
-  SUPPORT: ['ticketPrompts.SUPPORT.summary', 'ticketPrompts.SUPPORT.waiting'],
+  SUPPORT: [
+    'ticketPrompts.SUPPORT.summary',
+    'ticketPrompts.SUPPORT.waiting',
+    'ticketPrompts.SUPPORT.assign',
+  ],
 }
 
 /**
@@ -33,9 +42,15 @@ export function ChatPrompts(props: {
   const keys = props.roles.flatMap(
     (role) => (prompts as Record<string, string[] | undefined>)[role] ?? [],
   )
+  // What the chat may write follows the role; a role newer than this bundle gets the reading half only.
+  const writes = props.roles.flatMap(
+    (role) => (HINT_KEYS as Record<string, string[] | undefined>)[role] ?? [],
+  )
   return (
     <EmptyState title={t('empty.title')} titleAs="h3">
-      <Text fontSize="14px">{t('empty.hint')}</Text>
+      <Text fontSize="14px">
+        {[t('empty.hint.base'), ...writes.map((key) => t(key))].join(' ')}
+      </Text>
       {/* 10px apart, so each button's 3px shadow keeps clear of the next. */}
       <Flex direction="column" gap="10px" mt="16px" w="full">
         {keys.map((key, index) => (

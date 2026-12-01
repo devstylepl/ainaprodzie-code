@@ -16,6 +16,9 @@ const IS_EVENT: Record<ChatEventType, (data: Fields) => boolean> = {
   token: (data) => typeof data.text === 'string',
   done: () => true,
   error: (data) => typeof data.code === 'string',
+  ticketChanged: (data) => typeof data.reference === 'string',
+  confirmation: (data) =>
+    typeof data.proposalId === 'string' && typeof data.action === 'object' && data.action !== null,
 }
 
 function toEvent(name: string, data: string): ChatEvent | undefined {

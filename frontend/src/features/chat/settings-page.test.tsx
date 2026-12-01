@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import i18n from '../../i18n/index.ts'
 import { jsonResponse, renderElement, stubFetch } from '../../test/harness.tsx'
 import { SettingsPage, SettingsRoute } from './settings-page.tsx'
 
@@ -46,6 +47,12 @@ const REASONING_OFF_SENTENCE = 'Off: the chat does not ask the model to reason b
 const REASONING_HIGH_SENTENCE =
   'High: the chat asks the model to reason before it answers, with high effort. The answer takes longer and costs more tokens.'
 
+const ACTIONS = 'Chat actions'
+const ACTIONS_ALLOWED_SENTENCE =
+  'Allowed: the chat changes tickets for the person asking, as far as they may: it assigns at once, and raises, closes and comments once they confirm on a card.'
+const ACTIONS_STOPPED_SENTENCE =
+  'Stopped: the chat reads tickets and answers, and changes nothing. It is given no tool that changes a ticket, and a proposed action confirmed now is refused.'
+
 const stored = (
   appTracesExported: boolean,
   gatewayTracesJoined = false,
@@ -54,6 +61,7 @@ const stored = (
   appLlmSpansExported = true,
   fallback = 'AT_ONCE',
   reasoning = 'OFF',
+  actionsStopped = false,
 ) =>
   jsonResponse({
     appTracesExported,
@@ -63,6 +71,7 @@ const stored = (
     model,
     fallback,
     reasoning,
+    actionsStopped,
   })
 
 /** Stubs fetch with the configured models after the given routes, which can answer the models first. */
@@ -534,6 +543,102 @@ describe('SettingsPage', () => {
       )
       expect(screen.getByRole('group', { name: TRACES }).getAttribute('aria-busy')).not.toBe('true')
       expect(line(JOIN)).toBeNull()
+    })
+  })
+
+  describe('chat actions', () => {
+    const storedActions = (actionsStopped: boolean) =>
+      stored(false, false, false, 'chat-gemini', true, 'AT_ONCE', 'OFF', actionsStopped)
+
+    afterEach(async () => {
+      await i18n.changeLanguage('en')
+    })
+
+    it('leads the page with Allowed pressed of Allowed and Stopped, and its sentence', async () => {
+      stub([['/api/chat/settings', () => stored(false)]])
+
+      renderElement(<SettingsPage />)
+
+      await half('Allowed', ACTIONS)
+      expect(
+        toggle(ACTIONS)
+          .getAllByRole('button')
+          .map((option) => option.textContent),
+      ).toEqual(['Allowed', 'Stopped'])
+      expect(isShown(ACTIONS_ALLOWED_SENTENCE)).toBe(true)
+      expect(isShown(ACTIONS_STOPPED_SENTENCE)).toBe(false)
+      expect(screen.getAllByRole('region')[0]).toBe(screen.getByRole('region', { name: ACTIONS }))
+      expect(
+        within(screen.getByRole('region', { name: ACTIONS })).getByRole('group', { name: ACTIONS }),
+      ).toBeTruthy()
+    })
+
+    it('stops the actions alone and says what that means once the save succeeded', async () => {
+      const calls = stub([
+        [
+          '/api/chat/settings',
+          () => (calls.at(-1)?.method === 'PATCH' ? storedActions(true) : stored(false)),
+        ],
+      ])
+      renderElement(<SettingsPage />)
+      await half('Allowed', ACTIONS)
+
+      await userEvent.click(other('Stopped', ACTIONS))
+
+      await half('Stopped', ACTIONS)
+      expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ actionsStopped: true })
+      expect(isShown(ACTIONS_STOPPED_SENTENCE)).toBe(true)
+      expect(isShown(ACTIONS_ALLOWED_SENTENCE)).toBe(false)
+      expect(screen.getByRole('status').textContent).toBe(
+        `Saved: Chat actions. ${ACTIONS_STOPPED_SENTENCE}`,
+      )
+    })
+
+    it('allows the actions again alone', async () => {
+      const calls = stub([
+        [
+          '/api/chat/settings',
+          () => (calls.at(-1)?.method === 'PATCH' ? storedActions(false) : storedActions(true)),
+        ],
+      ])
+      renderElement(<SettingsPage />)
+      await half('Stopped', ACTIONS)
+
+      await userEvent.click(other('Allowed', ACTIONS))
+
+      await half('Allowed', ACTIONS)
+      expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ actionsStopped: false })
+      expect(isShown(ACTIONS_ALLOWED_SENTENCE)).toBe(true)
+    })
+
+    it('names the state they are still in when the save fails', async () => {
+      stub([['/api/chat/settings', () => storedActions(true)]])
+      renderElement(<SettingsPage />)
+      await half('Stopped', ACTIONS)
+      stub([['/api/chat/settings', SERVER_ERROR]])
+
+      await userEvent.click(button('Allowed', ACTIONS))
+
+      const alert = await within(screen.getByRole('region', { name: ACTIONS })).findByRole('alert')
+      expect(alert.textContent).toBe(
+        'Not saved: "Chat actions" is still stopped. Something went wrong. Please try again.',
+      )
+      expect(button('Stopped', ACTIONS).getAttribute('aria-pressed')).toBe('true')
+    })
+
+    it('speaks Polish', async () => {
+      await i18n.changeLanguage('pl')
+      stub([['/api/chat/settings', () => storedActions(true)]])
+
+      renderElement(<SettingsPage />)
+
+      await half('Zatrzymane', 'Działania czatu')
+      expect(other('Dozwolone', 'Działania czatu')).toBeTruthy()
+      expect(
+        isShown(
+          'Zatrzymane: czat czyta zgłoszenia i odpowiada, ale niczego nie zmienia. Nie dostaje żadnego narzędzia, które zmienia zgłoszenie, a potwierdzenie proponowanej akcji kończy się teraz odmową.',
+        ),
+      ).toBe(true)
     })
   })
 

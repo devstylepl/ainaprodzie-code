@@ -30,7 +30,8 @@ class ChatContractTests extends ChatServerContext {
 				"#/components/schemas/ChatReasoningEvent", "#/components/schemas/ChatToolCallStartedEvent",
 				"#/components/schemas/ChatToolCallEvent", "#/components/schemas/ChatTicketsEvent",
 				"#/components/schemas/ChatTokenEvent", "#/components/schemas/ChatDoneEvent",
-				"#/components/schemas/ChatErrorEvent");
+				"#/components/schemas/ChatErrorEvent", "#/components/schemas/ChatTicketChangedEvent",
+				"#/components/schemas/ChatConfirmationEvent");
 		assertThat(event.get("discriminator").get("propertyName").asString()).isEqualTo("type");
 		assertThat(event.get("discriminator").get("mapping").get("error").asString())
 				.isEqualTo("#/components/schemas/ChatErrorEvent");
@@ -38,8 +39,13 @@ class ChatContractTests extends ChatServerContext {
 		assertThat(error.get("properties").get("type").get("enum").valueStream().map(JsonNode::asString))
 				.containsExactly("error");
 		assertThat(error.get("properties").get("code").get("enum").valueStream().map(JsonNode::asString))
-				.containsExactly("rate-limited", "unavailable", "timeout", "guardrails-blocked", "failed");
+				.containsExactly("rate-limited", "unavailable", "timeout", "guardrails-blocked", "turn-budget-exceeded",
+						"failed");
 		assertThat(error.get("required").valueStream().map(JsonNode::asString)).contains("type", "code");
+		assertThat(event.get("discriminator").get("mapping").get("ticketChanged").asString())
+				.isEqualTo("#/components/schemas/ChatTicketChangedEvent");
+		assertThat(schemas.get("ChatTicketChangedEvent").get("required").valueStream().map(JsonNode::asString))
+				.contains("type", "reference");
 	}
 
 	@Test
@@ -86,6 +92,20 @@ class ChatContractTests extends ChatServerContext {
 				.containsExactly("{\"$ref\":\"#/components/schemas/ChatTicketListQuery\"}", "{\"type\":\"null\"}");
 		assertThat(tickets.get("required").valueStream().map(JsonNode::asString))
 				.contains("type", "toolCall", "tickets", "query");
+	}
+
+	/// The card always gets the ticket's title and status, and a comment its organization, read by the tool (chat ADR
+	/// 0012).
+	@Test
+	void theProposedCloseAndCommentRequireTheTicketAsRead() {
+		var schemas = apiDoc().get("components").get("schemas");
+
+		assertThat(schemas.get("ProposedClose").get("required").valueStream().map(JsonNode::asString))
+				.contains("reference", "title", "status", "resolution");
+		assertThat(schemas.get("ProposedComment").get("required").valueStream().map(JsonNode::asString))
+				.contains("reference", "title", "status", "organization", "body", "internal");
+		assertThat(schemas.get("ProposedComment").get("properties").get("status").get("enum").valueStream()
+				.map(JsonNode::asString)).contains("NEW", "RESOLVED");
 	}
 
 	/// The composer limits the question to the length the contract gives, rather than to a copy of the server's.

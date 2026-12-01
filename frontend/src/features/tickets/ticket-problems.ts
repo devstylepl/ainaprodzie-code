@@ -23,8 +23,16 @@ const FIELD_CODE_KEYS: Record<string, string | undefined> = {
 
 /** Why a ticket write was refused, as a sentence for the reader. */
 export function problemMessage(t: TFunction, error: Error): string {
-  const key = error instanceof ProblemError ? PROBLEM_KEYS[error.slug] : undefined
-  return t(key ?? fallbackErrorKey(error))
+  return (
+    (error instanceof ProblemError ? refusalMessage(t, error.slug) : undefined) ??
+    t(fallbackErrorKey(error))
+  )
+}
+
+/** The sentence for a refusal named only by its problem type slug, if this bundle knows the slug. */
+export function refusalMessage(t: TFunction, slug: string): string | undefined {
+  const key = PROBLEM_KEYS[slug]
+  return key === undefined ? undefined : t(key)
 }
 
 /** What is wrong with one field, from its `errors[].code`. */

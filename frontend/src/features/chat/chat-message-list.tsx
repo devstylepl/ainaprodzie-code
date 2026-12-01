@@ -8,6 +8,8 @@ import { fadeIn, riseIn } from './chat-motion.ts'
 import { ChatReasoning } from './chat-reasoning.tsx'
 import { ChatTicketRows } from './chat-ticket-rows.tsx'
 import { ChatTrace } from './chat-trace.tsx'
+import { ProposalCard } from './proposal-card.tsx'
+import { replacedProposals } from './proposals.ts'
 import { namedTickets } from './ticket-references.ts'
 import type { Turn, TurnError } from './use-chat-stream.ts'
 import { useSmoothText } from './use-smooth-text.ts'
@@ -17,6 +19,7 @@ const ERROR_KEYS: Record<TurnError, string> = {
   unavailable: 'errors.unavailable',
   timeout: 'errors.timeout',
   'guardrails-blocked': 'errors.guardrails-blocked',
+  'turn-budget-exceeded': 'errors.turn-budget-exceeded',
   failed: 'errors.failed',
   request: 'errors.request',
 }
@@ -26,9 +29,16 @@ const ERROR_KEYS: Record<TurnError, string> = {
  * streams and until it is fully on screen, so a screen reader reads the answer
  * once it is complete rather than word by word.
  */
-export function ChatMessageList(props: { turns: Turn[]; onRetry: () => void }) {
+export function ChatMessageList(props: {
+  conversationId: string
+  /** Whether the signed-in user is support staff, which a proposed comment's copy follows. */
+  supportStaff: boolean
+  turns: Turn[]
+  onRetry: () => void
+}) {
   const [revealing, setRevealing] = useState(false)
   const busy = props.turns.at(-1)?.status === 'streaming' || revealing
+  const superseded = replacedProposals(props.turns)
   return (
     <Flex role="log" aria-live="polite" aria-busy={busy} direction="column" gap="16px">
       {props.turns.map((turn, index) => {
@@ -36,6 +46,9 @@ export function ChatMessageList(props: { turns: Turn[]; onRetry: () => void }) {
         return (
           <ChatTurn
             key={turn.id}
+            conversationId={props.conversationId}
+            supportStaff={props.supportStaff}
+            superseded={superseded}
             turn={turn}
             onRetry={last ? props.onRetry : undefined}
             onRevealing={last ? setRevealing : undefined}
@@ -47,6 +60,9 @@ export function ChatMessageList(props: { turns: Turn[]; onRetry: () => void }) {
 }
 
 function ChatTurn(props: {
+  conversationId: string
+  supportStaff: boolean
+  superseded: Set<string>
   turn: Turn
   onRetry?: () => void
   onRevealing?: (revealing: boolean) => void
@@ -64,13 +80,24 @@ function ChatTurn(props: {
     return () => onRevealing?.(false)
   }, [onRevealing, answer.revealing])
 
+  // A ticket a card of this turn shows is not drawn a second time as a row.
+  const onCards = new Set(
+    turn.confirmations.flatMap(({ action }) =>
+      action.operation === 'raise' ? [] : [action.reference],
+    ),
+  )
+
   // An error code newer than this bundle reads as the generic failure, not as another code's message.
   const errorKey =
     turn.status === 'error'
       ? (ERROR_KEYS as Record<string, string | undefined>)[turn.error]
       : undefined
-  // The guardrail would refuse the same question again, so only a changed one is worth asking.
-  const retryable = turn.status === 'error' && turn.error !== 'guardrails-blocked'
+  // The guardrail would refuse the same question again and the same work would spend the turn budget again, so
+  // only a changed question is worth asking.
+  const retryable =
+    turn.status === 'error' &&
+    turn.error !== 'guardrails-blocked' &&
+    turn.error !== 'turn-budget-exceeded'
 
   return (
     <Flex direction="column" gap="8px">
@@ -122,8 +149,23 @@ function ChatTurn(props: {
       )}
       {/* Once the answer is all on screen, so nothing below the text moves while it is written. */}
       {!writing && (turn.status === 'answered' || turn.status === 'stopped') && (
-        <ChatTicketRows tickets={namedTickets(turn.answer, turn.tickets)} />
+        <ChatTicketRows
+          tickets={namedTickets(turn.answer, turn.tickets).filter(
+            (ticket) => !onCards.has(ticket.reference),
+          )}
+        />
       )}
+      {/* After the answer, which tells the user what the cards wait for. */}
+      {!writing &&
+        turn.confirmations.map((confirmation) => (
+          <ProposalCard
+            key={confirmation.proposalId}
+            conversationId={props.conversationId}
+            confirmation={confirmation}
+            superseded={props.superseded.has(confirmation.proposalId)}
+            supportStaff={props.supportStaff}
+          />
+        ))}
       {turn.status === 'stopped' && (
         <Text fontSize="13px" color="fg.muted" {...riseIn()}>
           {t('stopped')}

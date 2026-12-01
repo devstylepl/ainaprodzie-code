@@ -33,7 +33,7 @@ class ChatPseudonymTests extends ChatServerContext {
 
 	@BeforeEach
 	void protectPersonalDataInTheApp() {
-		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", null, null));
+		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", null, null, null));
 	}
 
 	@AfterEach
@@ -161,14 +161,16 @@ class ChatPseudonymTests extends ChatServerContext {
 		assertThat(reply.text()).isEqualTo("It quotes <PERSON_1>.");
 	}
 
+	/// The directory gives the one person who has the name, so the question and the result's field read as one person.
 	@Test
 	void aNameTypedBeforeAnyToolResultIsThePlaceholderOfTheResultsAuthor() {
-		var author = users.create(Role.USER, "Ian Chu");
+		var name = unique("Ian Chu");
+		var author = users.create(Role.USER, name);
 		var session = login(users.create(Role.SUPPORT));
 		var reference = raiseTicket(login(author), "Cannot sign in");
 		model.script(toolCall("getTicket", "{\"reference\":\"" + reference + "\"}"), answer("Yes."));
 
-		ask(session, "Is Ian Chu the author of " + reference + "?");
+		ask(session, "Is " + name + " the author of " + reference + "?");
 
 		assertThat(model.prompts().getFirst().getUserMessage().getText())
 				.endsWith("Is <PERSON_1> the author of " + reference + "?");
@@ -177,18 +179,60 @@ class ChatPseudonymTests extends ChatServerContext {
 
 	@Test
 	void aNameInAPolishCaseIsThePlaceholderOfTheResultsAssignee() {
-		var assignee = users.create(Role.SUPPORT, "Ben Barker");
+		var name = unique("Ben Barker");
+		var assignee = users.create(Role.SUPPORT, name);
 		var session = login(users.create(Role.SUPPORT));
 		var reference = raiseTicket(login(users.create(Role.USER)), "Cannot sign in");
 		assign(reference, assignee);
-		model.script(toolCall("getTicket", "{\"reference\":\"" + reference + "\"}"), answer("Tak."));
+		model.script(toolCall("getTicket", "{\"reference\":\"" + reference + "\"}"), answer("Tak, <PERSON_1>."));
 
-		ask(session, "Czy zgłoszenie " + reference + " jest przypisane do Bena Barkera?");
+		var reply = ask(session, "Czy zgłoszenie " + reference + " jest przypisane do "
+				+ name.replace("Ben Barker", "Bena Barkera") + "?");
 
-		var prompt = model.prompts().getFirst().getUserMessage().getText();
-		var assigneePlaceholder = ticket().get("summary").get("assignee").asString();
-		assertThat(assigneePlaceholder).matches("<PERSON_\\d+>");
-		assertThat(prompt).endsWith("jest przypisane do " + assigneePlaceholder + "?");
+		assertThat(model.prompts().getFirst().getUserMessage().getText()).endsWith("jest przypisane do <PERSON_1>?");
+		assertThat(ticket().get("summary").get("assignee").asString()).isEqualTo("<PERSON_1>");
+		assertThat(reply.text()).isEqualTo("Tak, " + name + ".");
+	}
+
+	/// What the conversation knows comes first: of two people the directory holds by one name, the name is the one a
+	/// tool result gave by id, in whatever case the next question writes it.
+	@Test
+	void aNameTwoPeopleShareIsThePersonTheConversationKnowsByIt() {
+		var name = unique("Ben Barker");
+		var assignee = users.create(Role.SUPPORT, name);
+		users.create(Role.SUPPORT, name);
+		var session = login(users.create(Role.SUPPORT));
+		var conversation = UUID.randomUUID();
+		var reference = raiseTicket(login(users.create(Role.USER)), "Cannot sign in");
+		assign(reference, assignee);
+		model.script(toolCall("getTicket", "{\"reference\":\"" + reference + "\"}"), answer("<PERSON_1>."));
+		ask(session, conversation, "Kto jest przypisany do " + reference + "?");
+		var person = ticket().get("summary").get("assignee").asString();
+		model.script(answer("Tak."));
+
+		ask(session, conversation, "Czy to dotyczy " + name.replace("Ben Barker", "Bena Barkera") + "?");
+
+		assertThat(model.prompts().getLast().getUserMessage().getText()).endsWith("dotyczy " + person + "?");
+	}
+
+	/// The question does not say which of the two it means, so its placeholder stands for the name alone: another one
+	/// than the assignee's, and the limit of what the directory decides.
+	@Test
+	void aNameTwoPeopleShareAndTheConversationKnowsNeitherByIsAPlaceholderOfTheNameAlone() {
+		var name = unique("Ben Barker");
+		var assignee = users.create(Role.SUPPORT, name);
+		users.create(Role.SUPPORT, name);
+		var session = login(users.create(Role.SUPPORT));
+		var reference = raiseTicket(login(users.create(Role.USER)), "Cannot sign in");
+		assign(reference, assignee);
+		model.script(toolCall("getTicket", "{\"reference\":\"" + reference + "\"}"), answer("<PERSON_1>?"));
+
+		var reply = ask(session, "Czy zgłoszenie " + reference + " jest przypisane do "
+				+ name.replace("Ben Barker", "Bena Barkera") + "?");
+
+		assertThat(model.prompts().getFirst().getUserMessage().getText()).endsWith("jest przypisane do <PERSON_1>?");
+		assertThat(ticket().get("summary").get("assignee").asString()).matches("<PERSON_[2-9]>");
+		assertThat(reply.text()).isEqualTo(name + "?");
 	}
 
 	@Test
@@ -409,7 +453,7 @@ class ChatPseudonymTests extends ChatServerContext {
 	}
 
 	private void leavePersonalDataToTheGateway() {
-		settings.change(new ChatSettingsChange(false, false, true, false, "chat-gemini", null, null));
+		settings.change(new ChatSettingsChange(false, false, true, false, "chat-gemini", null, null, null));
 	}
 
 	private JsonNode ticket() {
@@ -425,6 +469,24 @@ class ChatPseudonymTests extends ChatServerContext {
 				.param("assigneeId", support.id())
 				.param("number", Long.parseLong(reference.substring("RET-".length())))
 				.update();
+	}
+
+	/// The card shows, and the confirmation stores, the person's value the model wrote as a placeholder.
+	@Test
+	void aCommentTheModelWroteWithAPlaceholderIsProposedAndAddedWithTheValue() {
+		var session = login(users.create(Role.USER, NAME));
+		var reference = raiseTicket(session, "Export to PDF fails");
+		var conversationId = UUID.randomUUID();
+		model.script(toolCall("addComment",
+				"{\"reference\":\"" + reference + "\",\"body\":\"Please call <PERSON_1>.\"}"),
+				answer("Confirm it on the card."));
+
+		var proposal = confirmations(ask(session, conversationId, "Ask them to call " + NAME)).getFirst();
+		confirm(session, conversationId, proposal);
+
+		assertThat(proposal.get("action").get("body").asString()).isEqualTo("Please call " + NAME + ".");
+		assertThat(ticket(session, reference).get("comments").get(0).get("body").asString())
+				.isEqualTo("Please call " + NAME + ".");
 	}
 
 }

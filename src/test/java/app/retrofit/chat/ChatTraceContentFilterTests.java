@@ -12,7 +12,6 @@ import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.observation.ChatModelObservationContext;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
-import org.springframework.core.io.ByteArrayResource;
 
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
@@ -42,10 +41,9 @@ class ChatTraceContentFilterTests {
 
 	/// One model call of a chat question through `alias`, as the chat client and the model observe it.
 	private Observation.Context modelCall(String alias) {
-		var systemPrompt = SystemPrompt.read("chat-system", new ByteArrayResource("You answer.".getBytes()));
 		var registry = ObservationRegistry.create();
 		registry.observationConfig()
-				.observationFilter(new ChatTraceContentFilter(systemPrompt, JsonMapper.builder().build()))
+				.observationFilter(new ChatTraceContentFilter(JsonMapper.builder().build()))
 				.observationHandler(new Recorder());
 		var prompt = new Prompt("Which tickets are new?", ToolCallingChatOptions.builder().model(alias).build());
 		var question = Observation.createNotStarted("spring.ai.chat.client",

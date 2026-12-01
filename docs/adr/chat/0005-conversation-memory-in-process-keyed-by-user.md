@@ -2,7 +2,7 @@
 
 The chat remembers a conversation, so a follow-up such as "and which of them waits the longest?" works. The memory is Spring AI's `MessageWindowChatMemory` with a window of 20 messages, over the in-memory repository. The SPA names a conversation with a UUID from `crypto.randomUUID()`, but the server never uses that id alone: the memory key is `<userId>:<conversationId>`, built from the session's user id. Another user who sends the same conversation id reaches a different, empty conversation. `DELETE /api/chat/conversations/{conversationId}` forgets one conversation, and the SPA calls it for "New conversation". A page reload starts a new conversation too.
 
-Only the user's questions and the final answers are kept, not the tool calls and their results. A follow-up therefore works from the previous answer's text, which names the tickets by reference, and the model calls a tool again when it needs the data. A turn that fails leaves nothing in memory, so a retry does not see half of the turn it repeats.
+Only the user's questions and the final answers are kept, not the tool calls and their results; since lesson 2, also a short note of each proposed action the user confirmed or rejected (chat ADR 0012). A follow-up therefore works from the previous answer's text, which names the tickets by reference, and the model calls a tool again when it needs the data. A turn that fails leaves nothing in memory, so a retry does not see half of the turn it repeats.
 
 The reason is that memory is one of the concepts lesson 1 teaches, and the in-process window shows it with the least machinery: an advisor, a window and a key. The key is the second place, after the tool context (chat ADR 0002), where the server, not the request, decides whose data a call touches.
 

@@ -19,6 +19,9 @@ enum ChatErrorCode {
 	/// is all it blocks for (chat ADR 0017).
 	GUARDRAILS_BLOCKED("guardrails-blocked"),
 
+	/// The turn's model calls spent the turn budget, and the model asked for more tools (chat ADR 0023).
+	TURN_BUDGET_EXCEEDED("turn-budget-exceeded"),
+
 	/// Anything else: an empty answer, the tool-call limit, an unexpected exception.
 	FAILED("failed");
 

@@ -3,7 +3,13 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { focusManager } from '@tanstack/react-query'
 import { jsonResponse, renderRoutes, stubFetch, type FetchCall } from '../../test/harness.tsx'
-import { ticketDetails, ticketSummary } from './ticket-fixtures.ts'
+import {
+  AUTHOR_MAY,
+  AUTHOR_MAY_WHEN_NEW,
+  SUPPORT_MAY_WHEN_CLOSED,
+  ticketDetails,
+  ticketSummary,
+} from './ticket-fixtures.ts'
 import { TicketPage } from './ticket-page.tsx'
 import type { TicketDetails, TicketStatus } from './use-tickets.ts'
 
@@ -96,21 +102,26 @@ describe('TicketContentPanel', () => {
     vi.unstubAllGlobals()
   })
 
-  it('offers Edit to the author while the ticket is new and to support until it is closed', async () => {
-    let page = renderAs('USER', [withStatus('NEW')])
+  it('offers Edit exactly when the server allows the reader to edit the content', async () => {
+    let page = renderAs('USER', [withStatus('NEW', AUTHOR_MAY_WHEN_NEW)])
     await openTicket()
     expect(await screen.findByRole('button', { name: 'Edit title and description' })).toBeTruthy()
 
     cleanup()
     vi.unstubAllGlobals()
-    page = renderAs('USER', [withStatus('IN_PROGRESS')])
+    page = renderAs('USER', [withStatus('IN_PROGRESS', AUTHOR_MAY)])
     await openTicket()
     await sessionLoaded(page.calls)
     expect(editButton()).toBeNull()
 
     cleanup()
     vi.unstubAllGlobals()
-    page = renderAs('USER', [withStatus('NEW')], undefined, '00000000-0000-0000-0000-00000000a009')
+    page = renderAs(
+      'USER',
+      [withStatus('NEW', { allowedActions: ['COMMENT'], nextStatuses: [], fieldsEditable: false })],
+      undefined,
+      '00000000-0000-0000-0000-00000000a009',
+    )
     await openTicket()
     await sessionLoaded(page.calls)
     expect(editButton()).toBeNull()
@@ -123,7 +134,7 @@ describe('TicketContentPanel', () => {
 
     cleanup()
     vi.unstubAllGlobals()
-    page = renderAs('SUPPORT', [withStatus('CLOSED')])
+    page = renderAs('SUPPORT', [withStatus('CLOSED', SUPPORT_MAY_WHEN_CLOSED)])
     await openTicket()
     await sessionLoaded(page.calls)
     expect(editButton()).toBeNull()
@@ -133,8 +144,11 @@ describe('TicketContentPanel', () => {
     const saved = ticketDetails({
       summary: { ...withStatus('NEW').summary, title: 'Export to CSV does not work' },
       version: 4,
+      ...AUTHOR_MAY_WHEN_NEW,
     })
-    const { patches } = renderAs('USER', [withStatus('NEW')], () => jsonResponse(saved))
+    const { patches } = renderAs('USER', [withStatus('NEW', AUTHOR_MAY_WHEN_NEW)], () =>
+      jsonResponse(saved),
+    )
     await openTicket()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Edit title and description' }))
@@ -196,8 +210,10 @@ describe('TicketContentPanel', () => {
   })
 
   it('says in the description panel why an author can no longer edit, over the refetched ticket', async () => {
-    const { reads } = renderAs('USER', [withStatus('NEW'), withStatus('IN_PROGRESS')], () =>
-      problem('ticket/not-editable', 409),
+    const { reads } = renderAs(
+      'USER',
+      [withStatus('NEW', AUTHOR_MAY_WHEN_NEW), withStatus('IN_PROGRESS', AUTHOR_MAY)],
+      () => problem('ticket/not-editable', 409),
     )
     await openTicket()
 
@@ -251,7 +267,9 @@ describe('TicketContentPanel', () => {
   })
 
   it('keeps the conflict and the draft when the author opens Close and cancels it', async () => {
-    renderAs('USER', [withStatus('NEW')], () => problem('ticket/modified', 412))
+    renderAs('USER', [withStatus('NEW', AUTHOR_MAY_WHEN_NEW)], () =>
+      problem('ticket/modified', 412),
+    )
     await openTicket()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Edit title and description' }))
@@ -294,7 +312,7 @@ describe('TicketContentPanel', () => {
   })
 
   it('says when a ticket has no description', async () => {
-    renderAs('USER', [withStatus('NEW', { description: '' })])
+    renderAs('USER', [withStatus('NEW', { ...AUTHOR_MAY_WHEN_NEW, description: '' })])
     await openTicket()
 
     expect(await screen.findByText('No description.')).toBeTruthy()

@@ -16,8 +16,8 @@ import app.retrofit.TestOrganizations;
 import app.retrofit.TestUsers;
 import app.retrofit.auth.Role;
 
-/// The display names the chat's directory of people reads (chat ADR 0009): the people the caller may see.
-class OrganizationAccessDisplayNamesTests extends RandomPortContext {
+/// The people the chat's directory reads (chat ADR 0009): those the caller may see, each by id and display name.
+class OrganizationAccessPeopleTests extends RandomPortContext {
 
 	@Autowired
 	PasswordEncoder passwordEncoder;
@@ -49,9 +49,10 @@ class OrganizationAccessDisplayNamesTests extends RandomPortContext {
 		customerIn(organizations.createOrganization("Globex-", 60), "Greta Globex " + token);
 		users.create(Role.SUPPORT, "Sam Support " + token);
 
-		var names = access.displayNamesVisibleTo(callers.current(customer));
+		var people = access.peopleVisibleTo(callers.current(customer));
 
-		assertThat(names).contains("Anna Acme " + token, "Adam Acme " + token, "Sam Support " + token)
+		assertThat(people).extracting(Person::name)
+				.contains("Anna Acme " + token, "Adam Acme " + token, "Sam Support " + token)
 				.doesNotContain("Greta Globex " + token);
 	}
 
@@ -62,10 +63,10 @@ class OrganizationAccessDisplayNamesTests extends RandomPortContext {
 		var support = users.create(Role.SUPPORT, "Sam Support " + token).id();
 		users.create(Role.SUPPORT, "Ivy Support " + token);
 
-		var names = access.displayNamesVisibleTo(callers.current(support));
+		var people = access.peopleVisibleTo(callers.current(support));
 
-		assertThat(names).contains("Anna Acme " + token, "Greta Globex " + token, "Sam Support " + token,
-				"Ivy Support " + token);
+		assertThat(people).extracting(Person::name).contains("Anna Acme " + token, "Greta Globex " + token,
+				"Sam Support " + token, "Ivy Support " + token);
 	}
 
 	/// Old tickets name the people whose accounts are disabled since.
@@ -78,19 +79,21 @@ class OrganizationAccessDisplayNamesTests extends RandomPortContext {
 		users.disable(gone);
 		users.disable(goneSupport);
 
-		assertThat(access.displayNamesVisibleTo(callers.current(customer))).contains("Adam Acme " + token,
-				"Sam Support " + token);
-		assertThat(access.displayNamesVisibleTo(callers.current(users.create(Role.SUPPORT).id())))
-				.contains("Adam Acme " + token, "Sam Support " + token);
+		assertThat(access.peopleVisibleTo(callers.current(customer))).contains(
+				new Person(gone, "Adam Acme " + token), new Person(goneSupport, "Sam Support " + token));
+		assertThat(access.peopleVisibleTo(callers.current(users.create(Role.SUPPORT).id()))).contains(
+				new Person(gone, "Adam Acme " + token), new Person(goneSupport, "Sam Support " + token));
 	}
 
+	/// The id tells two people of one name apart, so the chat can say that a name stands for no one person.
 	@Test
-	void aNameTwoPeopleShareIsListedOnce() {
+	void twoPeopleOfOneNameAreListedEachWithTheirId() {
 		var support = users.create(Role.SUPPORT).id();
-		users.create(Role.USER, "Anna Acme " + token);
-		users.create(Role.USER, "Anna Acme " + token);
+		var anna = users.create(Role.USER, "Anna Acme " + token).id();
+		var namesake = users.create(Role.USER, "Anna Acme " + token).id();
 
-		assertThat(access.displayNamesVisibleTo(callers.current(support))).containsOnlyOnce("Anna Acme " + token);
+		assertThat(access.peopleVisibleTo(callers.current(support))).contains(
+				new Person(anna, "Anna Acme " + token), new Person(namesake, "Anna Acme " + token));
 	}
 
 	private UUID customerIn(UUID organization, String displayName) {

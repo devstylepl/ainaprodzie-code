@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { api, requestHeaders } from '../../api/client.ts'
 import type { components, paths } from '../../api/types.gen.ts'
 import { activeLanguage } from '../../i18n/index.ts'
+import { refreshTicket } from '../tickets/use-tickets.ts'
 import { createChatEventParser, type ChatEvent } from './sse-parser.ts'
 import type { ToolCall } from './tool-status.ts'
 
@@ -12,6 +14,9 @@ const CONVERSATION_PATH = '/api/chat/conversations/{conversationId}' satisfies k
 
 /** The tickets one tool call returned, as the user reads them in the ticket list (chat ADR 0010). */
 export type ToolTickets = components['schemas']['ChatTicketsEvent']
+
+/** A write a tool proposed, which waits for the user's decision on its card (chat ADR 0012). */
+export type Confirmation = components['schemas']['ChatConfirmationEvent']
 
 /** An `error` event's code, or `request` when the question never got a complete answer stream. */
 export type TurnError = components['schemas']['ChatErrorEvent']['code'] | 'request'
@@ -37,6 +42,7 @@ interface TurnContent {
   /** The calls the model made, in the order of their `tool` events, then those it is still writing. */
   tools: Array<ToolCall | ToolStarted>
   tickets: ToolTickets[]
+  confirmations: Confirmation[]
   answer: string
   /** Only a turn whose model returned reasoning has one. */
   reasoning?: TurnReasoning
@@ -83,6 +89,10 @@ function apply(turn: Turn, event: ChatEvent, now: number): Turn {
       return { ...settled, status: 'answered' }
     case 'error':
       return { ...settled, status: 'error', error: event.code }
+    case 'confirmation':
+      return { ...settled, confirmations: [...settled.confirmations, event] }
+    case 'ticketChanged':
+      return settled
   }
 }
 
@@ -123,6 +133,7 @@ async function streamAnswer(
 export function useChatStream() {
   const [conversationId, setConversationId] = useState(() => crypto.randomUUID())
   const [turns, setTurns] = useState<Turn[]>([])
+  const queryClient = useQueryClient()
   const controller = useRef<AbortController | undefined>(undefined)
   const nextId = useRef(0)
 
@@ -139,10 +150,21 @@ export function useChatStream() {
     controller.current = abort
     setTurns([
       ...previous,
-      { id, question, openTicket, tools: [], tickets: [], answer: '', status: 'streaming' },
+      {
+        id,
+        question,
+        openTicket,
+        tools: [],
+        tickets: [],
+        confirmations: [],
+        answer: '',
+        status: 'streaming',
+      },
     ])
     const onEvent = (event: ChatEvent) => {
       if (abort.signal.aborted) return
+      // The page beside the panel shows a write the chat made without a reload.
+      if (event.type === 'ticketChanged') refreshTicket(queryClient, event.reference)
       // A monotonic clock, so a clock adjustment mid-turn cannot bend the reasoning's seconds.
       const now = performance.now()
       update(id, (turn) => apply(turn, event, now))
@@ -186,5 +208,5 @@ export function useChatStream() {
     setTurns([])
   }
 
-  return { turns, streaming, send, stop, retry, reset }
+  return { conversationId, turns, streaming, send, stop, retry, reset }
 }

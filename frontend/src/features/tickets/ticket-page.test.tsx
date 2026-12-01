@@ -3,13 +3,20 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { focusManager } from '@tanstack/react-query'
 import userEvent from '@testing-library/user-event'
 import { jsonResponse, renderRoutes, stubFetch } from '../../test/harness.tsx'
-import { ticketDetails, ticketSummary } from './ticket-fixtures.ts'
+import {
+  AUTHOR_MAY,
+  AUTHOR_MAY_WHEN_CLOSED,
+  SUPPORT_MAY_WHEN_CLOSED,
+  SUPPORT_MAY_WHEN_RESOLVED,
+  ticketDetails,
+  ticketSummary,
+} from './ticket-fixtures.ts'
 import { TicketPage } from './ticket-page.tsx'
 import type { TicketDetails, TicketSummary } from './use-tickets.ts'
 
 const TICKET_URL = '/api/tickets/RET-1042'
 
-// The customer is the fixture ticket's author, so they may close it.
+// The customer is the fixture ticket's author.
 const session = (role: 'USER' | 'SUPPORT') => ({
   id: role === 'USER' ? ticketSummary().author.id : '00000000-0000-0000-0000-000000000001',
   email: 'jane@example.com',
@@ -23,16 +30,21 @@ const CUSTOMER_COMMENT = 'Public comment, visible to support staff and your coll
 const problem = (slug: string, status: number) =>
   jsonResponse({ type: `https://retrofit.app/problems/${slug}`, title: slug, status }, status)
 
+/** The fixture ticket with what its author may do to it. */
+const asAuthor = (overrides: Partial<TicketDetails> = {}) =>
+  ticketDetails({ ...AUTHOR_MAY, ...overrides })
+
 /** The closed-ticket notice, whose way on is a link inside the sentence. */
 const closedNotice = (_: string, element: Element | null) =>
   element?.tagName === 'P' &&
   element.textContent === 'This ticket is closed. To follow up, create a new ticket.'
 
-const closedTicket = () =>
+const closedTicket = (may: Partial<TicketDetails> = SUPPORT_MAY_WHEN_CLOSED) =>
   ticketDetails({
     summary: ticketSummary({ status: 'CLOSED', closedAt: '2026-10-09T11:20:00Z' }),
     resolution: 'Fixed in release 2.4.1.',
     version: 4,
+    ...may,
   })
 
 function renderTicket(reference: string) {
@@ -158,7 +170,7 @@ describe('TicketPage when loading fails', () => {
     let failing = true
     stubFetch([
       ['/api/auth/session', () => jsonResponse(session('USER'))],
-      [TICKET_URL, () => (failing ? problem('internal', 500) : jsonResponse(ticketDetails()))],
+      [TICKET_URL, () => (failing ? problem('internal', 500) : jsonResponse(asAuthor()))],
     ])
     renderTicket('RET-1042')
 
@@ -174,7 +186,7 @@ describe('TicketPage when loading fails', () => {
     let failing = false
     stubFetch([
       ['/api/auth/session', () => jsonResponse(session('USER'))],
-      [TICKET_URL, () => (failing ? problem('internal', 500) : jsonResponse(ticketDetails()))],
+      [TICKET_URL, () => (failing ? problem('internal', 500) : jsonResponse(asAuthor()))],
     ])
     renderTicket('RET-1042')
     await openTicket()
@@ -204,7 +216,8 @@ describe('TicketPage', () => {
   })
 
   it('shows the ticket with its facts, conversation, links and history', async () => {
-    const calls = stubFetch([['/api/tickets/RET-1042', () => jsonResponse(ticketDetails())]])
+    const readOnly = ticketDetails({ allowedActions: [], nextStatuses: [], fieldsEditable: false })
+    const calls = stubFetch([['/api/tickets/RET-1042', () => jsonResponse(readOnly)]])
 
     renderTicket('RET-1042')
 
@@ -392,7 +405,7 @@ describe('TicketPage', () => {
   })
 
   it('gives a customer whose answer support awaits a Reply that takes them to the composer', async () => {
-    const awaitsCustomer = ticketDetails({
+    const awaitsCustomer = asAuthor({
       summary: ticketSummary({ status: 'WAITING_FOR_CUSTOMER' }),
     })
     renderAs('USER', [awaitsCustomer])
@@ -407,7 +420,7 @@ describe('TicketPage', () => {
   })
 
   it('lets a customer support awaits answer instead of closing, from the close dialog to the composer', async () => {
-    const awaitsCustomer = ticketDetails({
+    const awaitsCustomer = asAuthor({
       summary: ticketSummary({ status: 'WAITING_FOR_CUSTOMER' }),
     })
     const { calls } = renderAs('USER', [awaitsCustomer])
@@ -441,7 +454,7 @@ describe('TicketPage', () => {
 
     cleanup()
     vi.unstubAllGlobals()
-    renderAs('USER', [ticketDetails()])
+    renderAs('USER', [asAuthor()])
     await openTicket()
     expect(await screen.findByRole('button', { name: 'Close ticket' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Reply' })).toBeNull()
@@ -451,17 +464,18 @@ describe('TicketPage', () => {
     [
       'a customer whose answer support awaits',
       'USER' as const,
-      ticketDetails({ summary: ticketSummary({ status: 'WAITING_FOR_CUSTOMER' }) }),
+      asAuthor({ summary: ticketSummary({ status: 'WAITING_FOR_CUSTOMER' }) }),
       'How was it solved? (optional)',
       true,
     ],
-    ['a customer', 'USER' as const, ticketDetails(), 'How was it solved? (optional)', false],
+    ['a customer', 'USER' as const, asAuthor(), 'How was it solved? (optional)', false],
     [
       'support staff',
       'SUPPORT' as const,
       ticketDetails({
         summary: ticketSummary({ status: 'RESOLVED' }),
         resolution: 'Fixed in release 2.4.1.',
+        ...SUPPORT_MAY_WHEN_RESOLVED,
       }),
       'Resolution (optional)',
       false,
@@ -489,7 +503,7 @@ describe('TicketPage', () => {
   ])(
     'lists the response deadline and waiting time among the details to support staff only, read by %s',
     async (_reader, role, shown) => {
-      renderAs(role, [ticketDetails()])
+      renderAs(role, [shown ? ticketDetails() : asAuthor()])
       await openTicket()
 
       const details = within(
@@ -532,22 +546,24 @@ describe('TicketPage', () => {
   })
 
   it("moves a non-canonical reference to the ticket's own URL, where writes keep its cache", async () => {
-    const calls = stubFetch([['/api/tickets/', () => jsonResponse(ticketDetails())]])
+    const calls = stubFetch([['/api/tickets/', () => jsonResponse(asAuthor())]])
 
     renderTicket('ret-1042')
 
     await openTicket()
-    const reads = calls.filter((call) => call.url.startsWith('/api/tickets/'))
-    expect(reads.map((call) => call.url)).toEqual(['/api/tickets/ret-1042', TICKET_URL])
+    const reads = () => calls.filter((call) => call.url.startsWith('/api/tickets/'))
+    await waitFor(() =>
+      expect(reads().map((call) => call.url)).toEqual(['/api/tickets/ret-1042', TICKET_URL]),
+    )
   })
 
   it('keeps the list it was opened from for All tickets, through a redirect and a linked ticket', async () => {
-    const linked = ticketDetails({
+    const linked = asAuthor({
       summary: ticketSummary({ reference: 'RET-1030', title: 'Export broken' }),
     })
     stubFetch([
       ['/api/tickets/RET-1030', () => jsonResponse(linked)],
-      ['/api/tickets/', () => jsonResponse(ticketDetails())],
+      ['/api/tickets/', () => jsonResponse(asAuthor())],
     ])
     renderRoutes([{ path: '/tickets/:reference', element: <TicketPage /> }], {
       pathname: '/tickets/ret-1042',
@@ -563,7 +579,7 @@ describe('TicketPage', () => {
   })
 
   it('opens another cached ticket with nothing carried over from the previous one', async () => {
-    const other = ticketDetails({
+    const other = asAuthor({
       summary: ticketSummary({ reference: 'RET-1030', title: 'Export broken' }),
       links: [
         {
@@ -577,7 +593,7 @@ describe('TicketPage', () => {
     stubFetch([
       ['/api/auth/session', () => jsonResponse(session('USER'))],
       ['/api/tickets/RET-1030', () => jsonResponse(other)],
-      [TICKET_URL, () => jsonResponse(ticketDetails())],
+      [TICKET_URL, () => jsonResponse(asAuthor())],
     ])
     renderTicket('RET-1042')
     await openTicket()
@@ -596,7 +612,7 @@ describe('TicketPage', () => {
   })
 
   it('keeps a half-written comment when the reader leaves the ticket and comes back', async () => {
-    const other = ticketDetails({
+    const other = asAuthor({
       summary: ticketSummary({ reference: 'RET-1030', title: 'Export broken' }),
       links: [
         {
@@ -610,7 +626,7 @@ describe('TicketPage', () => {
     stubFetch([
       ['/api/auth/session', () => jsonResponse(session('USER'))],
       ['/api/tickets/RET-1030', () => jsonResponse(other)],
-      [TICKET_URL, () => jsonResponse(ticketDetails())],
+      [TICKET_URL, () => jsonResponse(asAuthor())],
     ])
     renderTicket('RET-1042')
     await openTicket()
@@ -628,8 +644,8 @@ describe('TicketPage', () => {
   it('sends a comment with Ctrl+Enter, announces it and moves focus to an empty one', async () => {
     const { calls } = renderAs(
       'USER',
-      [ticketDetails()],
-      [[`${TICKET_URL}/comments`, () => jsonResponse(ticketDetails({ version: 4 }), 201)]],
+      [asAuthor()],
+      [[`${TICKET_URL}/comments`, () => jsonResponse(asAuthor({ version: 4 }), 201)]],
     )
     await openTicket()
 
@@ -647,8 +663,8 @@ describe('TicketPage', () => {
   it('lets a customer post a public comment with an Idempotency-Key and no note toggle', async () => {
     const { calls } = renderAs(
       'USER',
-      [ticketDetails()],
-      [[`${TICKET_URL}/comments`, () => jsonResponse(ticketDetails({ version: 4 }), 201)]],
+      [asAuthor()],
+      [[`${TICKET_URL}/comments`, () => jsonResponse(asAuthor({ version: 4 }), 201)]],
     )
     await openTicket()
 
@@ -658,6 +674,7 @@ describe('TicketPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send to support and Acme Corp' }))
 
     await waitFor(() => expect((textarea as HTMLTextAreaElement).value).toBe(''))
+    expect(screen.queryByRole('button', { name: 'Internal note' })).toBeNull()
     const post = calls.find((call) => call.url === `${TICKET_URL}/comments`)
     expect(post?.method).toBe('POST')
     expect(post?.body).toEqual({ body: 'Firefox 130', internal: false })
@@ -736,7 +753,7 @@ describe('TicketPage', () => {
   )
 
   it('shows a customer the closed notice instead of the composer, while support keeps it', async () => {
-    renderAs('USER', [closedTicket()])
+    renderAs('USER', [closedTicket(AUTHOR_MAY_WHEN_CLOSED)])
     await openTicket()
 
     expect(await screen.findByText(closedNotice)).toBeTruthy()
@@ -765,7 +782,7 @@ describe('TicketPage', () => {
   ])(
     'gives %s the resolution of a %s ticket a panel before the conversation',
     async (_reader, status, role) => {
-      const ticket = ticketDetails({
+      const ticket = (role === 'USER' ? asAuthor : ticketDetails)({
         summary: ticketSummary({ status }),
         resolution: 'Fixed in release 2.4.1.',
         history: [
@@ -817,18 +834,9 @@ describe('TicketPage', () => {
     },
   )
 
-  it('offers Close to the author from any status and to support only once resolved', async () => {
-    const otherAuthor = ticketDetails({
-      summary: ticketSummary({
-        status: 'IN_PROGRESS',
-        author: { id: '00000000-0000-0000-0000-00000000a009', name: 'Alice Moreau' },
-      }),
-    })
-    const { calls } = renderAs('USER', [otherAuthor])
+  it('offers Close exactly when the ticket allows it, whoever reads it', async () => {
+    renderAs('USER', [asAuthor({ allowedActions: ['COMMENT'] })])
     await openTicket()
-    // The stub answers at once, so one macrotask after the session request it is in the cache.
-    await waitFor(() => expect(calls.some((call) => call.url === '/api/auth/session')).toBe(true))
-    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(screen.queryByRole('button', { name: 'Close ticket' })).toBeNull()
 
     cleanup()
@@ -840,11 +848,9 @@ describe('TicketPage', () => {
 
     cleanup()
     vi.unstubAllGlobals()
-    const resolved = ticketDetails({
-      summary: ticketSummary({ status: 'RESOLVED' }),
-      resolution: 'Fixed in release 2.4.1.',
-    })
-    renderAs('SUPPORT', [resolved])
+    renderAs('SUPPORT', [
+      ticketDetails({ allowedActions: ['COMMENT', 'CLOSE'], fieldsEditable: false }),
+    ])
     await openTicket()
     expect(await screen.findByRole('button', { name: 'Close ticket' })).toBeTruthy()
   })
@@ -852,8 +858,8 @@ describe('TicketPage', () => {
   it('closes with If-Match from the version and the resolution', async () => {
     const { calls } = renderAs(
       'USER',
-      [ticketDetails()],
-      [[`${TICKET_URL}/close`, () => jsonResponse(closedTicket())]],
+      [asAuthor()],
+      [[`${TICKET_URL}/close`, () => jsonResponse(closedTicket(AUTHOR_MAY_WHEN_CLOSED))]],
     )
     await openTicket()
 
@@ -876,7 +882,7 @@ describe('TicketPage', () => {
   it('closes the dialog on a 412 and reloads the ticket from the conflict alert', async () => {
     const { reads } = renderAs(
       'USER',
-      [ticketDetails(), ticketDetails({ version: 4 })],
+      [asAuthor(), asAuthor({ version: 4 })],
       [[`${TICKET_URL}/close`, () => problem('ticket/modified', 412)]],
     )
     await openTicket()
@@ -906,7 +912,7 @@ describe('TicketPage', () => {
   it('closes the dialog on a 409 already-closed, says so and refetches the ticket', async () => {
     const { reads } = renderAs(
       'USER',
-      [ticketDetails(), closedTicket()],
+      [asAuthor(), closedTicket(AUTHOR_MAY_WHEN_CLOSED)],
       [[`${TICKET_URL}/close`, () => problem('ticket/already-closed', 409)]],
     )
     await openTicket()
@@ -926,7 +932,7 @@ describe('TicketPage', () => {
   it('says a comment was refused on a ticket closed meanwhile and refetches it', async () => {
     const { reads } = renderAs(
       'USER',
-      [ticketDetails(), closedTicket()],
+      [asAuthor(), closedTicket(AUTHOR_MAY_WHEN_CLOSED)],
       [[`${TICKET_URL}/comments`, () => problem('ticket/closed', 409)]],
     )
     await openTicket()
@@ -969,7 +975,7 @@ describe('TicketPage', () => {
   it('drops a refused close once the reader changes the resolution', async () => {
     renderAs(
       'USER',
-      [ticketDetails()],
+      [asAuthor()],
       [[`${TICKET_URL}/close`, () => problem('ticket/forbidden', 403)]],
     )
     await openTicket()
@@ -988,7 +994,7 @@ describe('TicketPage', () => {
 
   it('tells who created the ticket in the history', async () => {
     renderAs('USER', [
-      ticketDetails({
+      asAuthor({
         history: [
           {
             actor: { id: '00000000-0000-0000-0000-00000000a003', name: 'Adam Novak' },
@@ -1094,14 +1100,14 @@ describe('TicketPage', () => {
 
     cleanup()
     vi.unstubAllGlobals()
-    renderAs('USER', [ticketDetails({ links: [] })])
+    renderAs('USER', [asAuthor({ links: [] })])
     await openTicket()
 
     expect(screen.queryByRole('heading', { name: 'Linked tickets' })).toBeNull()
 
     cleanup()
     vi.unstubAllGlobals()
-    renderAs('USER', [ticketDetails()])
+    renderAs('USER', [asAuthor()])
     await openTicket()
 
     expect(within(linksPanel()).getByRole('link', { name: 'RET-1030' })).toBeTruthy()
@@ -1539,7 +1545,7 @@ describe('TicketPage', () => {
       newValue,
     })
     renderAs('USER', [
-      ticketDetails({
+      asAuthor({
         history: [
           link(null, 'HAS_POTENTIAL_DUPLICATE RET-1001'),
           link(null, 'POTENTIAL_DUPLICATE RET-1030'),

@@ -1,8 +1,9 @@
-import { Box, chakra, Flex, Link, Spinner, Text } from '@chakra-ui/react'
+import { Box, Flex, Link, Spinner, Text } from '@chakra-ui/react'
 import { useTranslation } from 'react-i18next'
 import { Link as RouterLink } from 'react-router'
 import { activeLanguage } from '../../i18n/index.ts'
-import { drawIn, riseIn, settleIn } from './chat-motion.ts'
+import { riseIn, settleIn } from './chat-motion.ts'
+import { DrawnCheck } from './drawn-check.tsx'
 import { listAddress } from './list-address.ts'
 import { toolStatus, type ToolCall, type ToolStep } from './tool-status.ts'
 import type { Turn } from './use-chat-stream.ts'
@@ -11,7 +12,9 @@ import type { Turn } from './use-chat-stream.ts'
  * `active` is the step the chat is on now, or a call the model is still
  * writing, `done` one it moved past, and `interrupted` the last step of a turn
  * that stopped or failed before the answer, which may never have finished, or
- * a call the model never finished writing.
+ * a call the model never finished writing. A turn the turn budget stopped has
+ * no step cut short: the budget ends a turn between its tools, so its last
+ * complete step is `done` (chat ADR 0023).
  */
 export type StepState = 'active' | 'done' | 'interrupted'
 
@@ -123,19 +126,7 @@ function StepMark(props: { state: StepState }) {
     case 'active':
       return <Spinner size="xs" color="accent.solid" borderWidth="1.5px" {...settleIn} />
     case 'done':
-      return (
-        <chakra.svg viewBox="0 0 12 12" w="12px" h="12px" fill="none" {...settleIn}>
-          <chakra.path
-            d="M2.5 6.25 5 8.75 9.5 3.5"
-            pathLength={1}
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            {...drawIn}
-          />
-        </chakra.svg>
-      )
+      return <DrawnCheck />
     case 'interrupted':
       return <Box w="7px" h="7px" borderRadius="full" borderWidth="1.5px" borderColor="fg.muted" />
   }
@@ -146,9 +137,10 @@ const waiting = (turn: Turn) => turn.status === 'streaming' && turn.answer === '
 
 function traceSteps(turn: Turn, status: (call: ToolCall) => ToolStep): Step[] {
   const last = turn.tools.length - 1
+  const budgetStopped = turn.status === 'error' && turn.error === 'turn-budget-exceeded'
   const lastState: StepState = waiting(turn)
     ? 'active'
-    : turn.answer === '' && turn.status !== 'answered'
+    : turn.answer === '' && turn.status !== 'answered' && !budgetStopped
       ? 'interrupted'
       : 'done'
   const startedState: StepState = turn.status === 'streaming' ? 'active' : 'interrupted'

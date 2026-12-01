@@ -2,7 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { jsonResponse, renderRoutes, stubFetch, type FetchCall } from '../../test/harness.tsx'
-import { ticketDetails, ticketSummary } from './ticket-fixtures.ts'
+import {
+  AUTHOR_MAY,
+  SUPPORT_MAY_WHEN_CLOSED,
+  SUPPORT_MAY_WHEN_RESOLVED,
+  ticketDetails,
+  ticketSummary,
+} from './ticket-fixtures.ts'
 import { TicketPage } from './ticket-page.tsx'
 import type { TicketDetails } from './use-tickets.ts'
 
@@ -21,8 +27,9 @@ const TEAMS = [
   { ...PROJECTS, description: 'Projects', member: true, members: [JANE, PIOTR, SAM] },
 ]
 
+// The customer is the fixture ticket's author.
 const session = (role: 'USER' | 'SUPPORT') => ({
-  id: JANE.id,
+  id: role === 'USER' ? ticketSummary().author.id : JANE.id,
   email: 'jane@example.com',
   displayName: JANE.name,
   roles: [role],
@@ -99,7 +106,7 @@ describe('TicketFactsEditor', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('is not shown to a customer', async () => {
-    renderAs('USER', [ticketDetails()])
+    renderAs('USER', [ticketDetails(AUTHOR_MAY)])
     await openTicket()
 
     expect(screen.queryByRole('combobox', { name: 'Status' })).toBeNull()
@@ -109,7 +116,10 @@ describe('TicketFactsEditor', () => {
 
   it('saves only the changed fields with If-Match and keeps both buttons disabled until a change', async () => {
     const { patches } = renderAs('SUPPORT', [ticketDetails()], () =>
-      jsonResponse(withSummary({ status: 'WAITING_FOR_CUSTOMER', category: null }, 4)),
+      jsonResponse({
+        ...withSummary({ status: 'WAITING_FOR_CUSTOMER', category: null }, 4),
+        nextStatuses: ['IN_PROGRESS', 'RESOLVED'],
+      }),
     )
     await openTicket()
 
@@ -131,24 +141,29 @@ describe('TicketFactsEditor', () => {
     await waitFor(() => expect(button('Save changes').disabled).toBe(true))
     expect(select('Status').value).toBe('WAITING_FOR_CUSTOMER')
     expect(screen.getByText('Details saved.')).toBeTruthy()
-  })
-
-  it('offers only the status moves the lifecycle allows', async () => {
-    renderAs('SUPPORT', [ticketDetails()])
-    await openTicket()
-    const status = (await screen.findByRole('combobox', { name: 'Status' })) as HTMLSelectElement
-    expect(Array.from(status.options).map((o) => o.value)).toEqual([
-      'IN_PROGRESS',
+    expect(Array.from(select('Status').options).map((o) => o.value)).toEqual([
       'WAITING_FOR_CUSTOMER',
+      'IN_PROGRESS',
       'RESOLVED',
     ])
+  })
+
+  it('offers the current status and the moves the ticket allows', async () => {
+    renderAs('SUPPORT', [ticketDetails({ nextStatuses: ['RESOLVED'] })])
+    await openTicket()
+    const status = (await screen.findByRole('combobox', { name: 'Status' })) as HTMLSelectElement
+    expect(Array.from(status.options).map((o) => o.value)).toEqual(['IN_PROGRESS', 'RESOLVED'])
     // Closed is never offered, but how to close is said only where Close ticket is on the page.
     expect(status.getAttribute('aria-describedby')).toBeNull()
 
     cleanup()
     vi.unstubAllGlobals()
     renderAs('SUPPORT', [
-      ticketDetails({ ...withSummary({ status: 'RESOLVED' }), resolution: 'Fixed' }),
+      ticketDetails({
+        ...withSummary({ status: 'RESOLVED' }),
+        resolution: 'Fixed',
+        ...SUPPORT_MAY_WHEN_RESOLVED,
+      }),
     ])
     await openTicket()
     const reopen = (await screen.findByRole('combobox', { name: 'Status' })) as HTMLSelectElement
@@ -165,7 +180,11 @@ describe('TicketFactsEditor', () => {
 
   it('unfolds the resolution under the status only for a resolved status and sends it with the move', async () => {
     const { patches } = renderAs('SUPPORT', [ticketDetails()], () =>
-      jsonResponse({ ...withSummary({ status: 'RESOLVED' }, 4), resolution: 'Fixed in 2.4.1.' }),
+      jsonResponse({
+        ...withSummary({ status: 'RESOLVED' }, 4),
+        resolution: 'Fixed in 2.4.1.',
+        ...SUPPORT_MAY_WHEN_RESOLVED,
+      }),
     )
     await openTicket()
 
@@ -490,7 +509,13 @@ describe('TicketFactsEditor', () => {
   it('says a ticket closed meanwhile can no longer be changed and refetches it', async () => {
     const { reads } = renderAs(
       'SUPPORT',
-      [ticketDetails(), withSummary({ status: 'CLOSED', closedAt: '2026-10-09T11:20:00Z' }, 4)],
+      [
+        ticketDetails(),
+        {
+          ...withSummary({ status: 'CLOSED', closedAt: '2026-10-09T11:20:00Z' }, 4),
+          ...SUPPORT_MAY_WHEN_CLOSED,
+        },
+      ],
       () => problem('ticket/closed', 409),
     )
     await openTicket()
@@ -509,11 +534,16 @@ describe('TicketFactsEditor', () => {
   })
 
   it('shows support a read-only panel on a closed ticket', async () => {
-    renderAs('SUPPORT', [withSummary({ status: 'CLOSED', closedAt: '2026-10-09T11:20:00Z' }, 4)])
+    renderAs('SUPPORT', [
+      {
+        ...withSummary({ status: 'CLOSED', closedAt: '2026-10-09T11:20:00Z' }, 4),
+        ...SUPPORT_MAY_WHEN_CLOSED,
+      },
+    ])
     await openTicket()
 
     expect(screen.getByRole('heading', { name: 'Details' })).toBeTruthy()
-    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Status' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull()
     expect(screen.getByText('Projects')).toBeTruthy()
   })

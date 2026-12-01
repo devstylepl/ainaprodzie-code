@@ -1,22 +1,22 @@
 ## Coding Style
 
 ### Automatic Formatting
-Use automated tools to enforce consistent indentation, spacing, and line breaks. The frontend is formatted by oxfmt (`frontend/.oxfmtrc.jsonc`): the lefthook pre-commit hook formats staged files, and `pnpm format:check` is part of the frontend checks, so unformatted code fails before review rather than piling up.
+The lefthook pre-commit hook runs oxfmt (`frontend/.oxfmtrc.jsonc`) on staged files and `pnpm format:check` is a frontend check, so unformatted code fails before review.
 
 ### Names From the Domain
-Name things after the domain terms in `GLOSSARY.md` and the way the surrounding code already names them, without cryptic abbreviations.
+Use `GLOSSARY.md` terms and the surrounding code's names, never cryptic abbreviations.
 
 ### No Dead Code
-Remove unused imports, commented-out blocks, and orphaned functions instead of leaving them behind.
+Remove unused imports, commented-out blocks and orphaned functions.
 
 ### No Backward Compatibility Unless Required
-Avoid extra code paths for backward compatibility unless explicitly needed.
+Add a backward-compatibility path only when explicitly needed.
 
 ### DRY (Don't Repeat Yourself)
-Extract logic that is repeated and must change together; a single caller is no reason for an abstraction ([minimal-implementation.md](minimal-implementation.md)).
+Extract logic repeated and bound to change together; one caller is no reason for an abstraction ([minimal-implementation.md](minimal-implementation.md)).
 
 ### Set Membership on a Nullable Value Guards the Null
-Java's immutable collections (`Set.of`, `List.of`, `Map.of`) throw `NullPointerException` from `contains(null)` instead of answering false, so a membership test on a value that can be null (an optional role, an optional context) must check the null first and state in one place what null means (here: null is in no value set).
+`Set.of`, `List.of` and `Map.of` throw `NullPointerException` from `contains(null)`: check a nullable value (an optional role or context) for null first, in one place that says what null means (here: in no value set).
 
 ```java
 return values == null || value != null && values.contains(value);

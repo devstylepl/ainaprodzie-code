@@ -74,9 +74,15 @@ retrofit:
     # One deadline for a whole question, model and tool calls together. Without it a turn could take about eight
     # minutes: up to seven model calls, each with the client's timeout and one retry.
     turn-timeout: ${CHAT_TURN_TIMEOUT:70s}
-    # A conversation nobody asks in for this long is forgotten, its memory and its placeholders together, so the
-    # personal data behind the placeholders does not stay in the process until a restart (chat ADR 0005). Longer than
-    # turn-timeout, so a turn still streaming is never forgotten as idle.
+    # The most the model calls of one question may cost together, in US dollars as LiteLLM prices each call. A turn
+    # that has spent it ends as turn-budget-exceeded instead of running the tools the model asks for next; an answer
+    # is never cut (chat ADR 0023). The default is three times the dearest evaluation case, measured on the models
+    # litellm/config.yaml names: raise it with a dearer one.
+    turn-budget: ${CHAT_TURN_BUDGET:0.06}
+    # A conversation nobody asks in, or decides a proposed action of, for this long is forgotten, its memory and its
+    # placeholders together, so the personal data behind the placeholders does not stay in the process until a restart
+    # (chat ADR 0005). Longer than turn-timeout and the 15 minutes a proposed action waits for its decision together,
+    # so neither a turn still streaming nor a card still waiting is forgotten as idle (chat ADR 0012).
     conversation-idle-timeout: ${CHAT_CONVERSATION_IDLE_TIMEOUT:30m}
     # Presidio masks the chat's texts in its traces before they leave the app (chat ADR 0007). No defaults, like the
     # datasource.
@@ -204,6 +210,8 @@ retrofit:
   chat:
     # Short, so the suite that waits for it stays fast; a scripted turn takes milliseconds.
     turn-timeout: 3s
+    # Fixed, so a suite that stops a turn on it names its calls' costs against it.
+    turn-budget: 0.01
     # Never called: the chat's test configuration replaces Presidio with a stub masker.
     presidio:
       analyzer-url: ${PRESIDIO_ANALYZER_URL:http://localhost:5002}

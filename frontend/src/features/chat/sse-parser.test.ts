@@ -18,6 +18,33 @@ describe('chat event parser', () => {
     ])
   })
 
+  it('reads a proposed action the user confirms', () => {
+    const parse = createChatEventParser()
+
+    const events = parse(
+      'event:confirmation\ndata:{"type":"confirmation","proposalId":"7c1d","action":' +
+        '{"operation":"close","reference":"RET-1046","title":"Export does not work",' +
+        '"status":"RESOLVED","resolution":null},' +
+        '"expiresAt":"2026-10-22T10:15:00Z","supersedes":[]}\n\n',
+    )
+
+    expect(events).toEqual([
+      {
+        type: 'confirmation',
+        proposalId: '7c1d',
+        action: {
+          operation: 'close',
+          reference: 'RET-1046',
+          title: 'Export does not work',
+          status: 'RESOLVED',
+          resolution: null,
+        },
+        expiresAt: '2026-10-22T10:15:00Z',
+        supersedes: [],
+      },
+    ])
+  })
+
   it('reads the reasoning before the answer as events of its own', () => {
     const parse = createChatEventParser()
 

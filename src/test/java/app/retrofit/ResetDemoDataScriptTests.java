@@ -3,7 +3,6 @@ package app.retrofit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -107,7 +106,7 @@ class ResetDemoDataScriptTests extends RandomPortContext {
 				.param("id", ticket).param("organization", organization).param("author", customer).update();
 		var before = snapshot();
 		try {
-			var refused = run();
+			var refused = ResetDemoDataScript.run(postgres);
 
 			assertThat(refused.exitCode()).isNotZero();
 			assertThat(refused.output()).contains("outside the demo organizations");
@@ -159,20 +158,9 @@ class ResetDemoDataScriptTests extends RandomPortContext {
 	}
 
 	private String reset() throws IOException, InterruptedException {
-		var result = run();
+		var result = ResetDemoDataScript.run(postgres);
 		assertThat(result.exitCode()).as(result.output()).isZero();
 		return result.output();
-	}
-
-	/// Runs the script against this suite's container instead of the compose one.
-	private ScriptResult run() throws IOException, InterruptedException {
-		var process = new ProcessBuilder(Path.of("scripts", "reset-demo-data").toAbsolutePath().toString())
-				.redirectErrorStream(true);
-		process.environment().put("RESET_DEMO_DATA_PSQL", "docker exec -i %s psql -U %s -d %s"
-				.formatted(postgres.getContainerId(), postgres.getUsername(), postgres.getDatabaseName()));
-		var started = process.start();
-		var output = new String(started.getInputStream().readAllBytes());
-		return new ScriptResult(started.waitFor(), output);
 	}
 
 	private ResponseEntity<Map<String, Object>> post(String session, String uri, Map<String, ?> body,
@@ -199,9 +187,6 @@ class ResetDemoDataScriptTests extends RandomPortContext {
 		return method.uri(uri).header("X-XSRF-TOKEN", csrf.header())
 				.header(HttpHeaders.COOKIE, csrf.cookie() + "; SESSION=" + session)
 				.contentType(MediaType.APPLICATION_JSON);
-	}
-
-	private record ScriptResult(int exitCode, String output) {
 	}
 
 }

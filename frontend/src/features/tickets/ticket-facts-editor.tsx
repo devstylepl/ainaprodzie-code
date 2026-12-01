@@ -14,7 +14,6 @@ import {
   FIELD_KEYS,
   formatDateTime,
   label,
-  nextStatuses,
   PRIORITIES,
   PRIORITY_KEYS,
   STATUS_KEYS,
@@ -71,7 +70,9 @@ export function TicketFactsEditor(props: { ticket: TicketDetails; write: TicketW
   const { t } = useTranslation('common')
   const language = activeLanguage()
   const queryClient = useQueryClient()
-  const teams = useTeams(useSession().data?.id ?? '', true)
+  // Teams are cached per user, so the query waits for the session's user.
+  const userId = useSession().data?.id
+  const teams = useTeams(userId ?? '', userId !== undefined)
   const [draft, setDraft] = useState<Partial<Facts>>({})
   const [resolutionDraft, setResolutionDraft] = useState<string>()
   const [resolutionError, setResolutionError] = useState<string>()
@@ -104,7 +105,7 @@ export function TicketFactsEditor(props: { ticket: TicketDetails; write: TicketW
   const changed = Object.keys(changes).length > 0
   const changedNote = (field: keyof Facts | 'resolution') =>
     field in changes ? t('tickets.editor.changed') : undefined
-  const statuses = [current.status, ...nextStatuses(current.status)]
+  const statuses = [current.status, ...props.ticket.nextStatuses]
 
   const teamOptions: Person[] = [...(teams.data ?? [])]
   if (summary.team && !teamOptions.some((team) => team.id === summary.team?.id)) {
@@ -164,7 +165,7 @@ export function TicketFactsEditor(props: { ticket: TicketDetails; write: TicketW
         // The status, a team or an assignee changed under the reader: show the server's state.
         const statusCode = fieldCode(error, 'status')
         discard()
-        void teams.refetch()
+        if (userId !== undefined) void teams.refetch()
         void queryClient.invalidateQueries({ queryKey: ticketKeys.detail(summary.reference) })
         return statusCode ? fieldMessage(t, statusCode) : t('errors.generic')
       },
@@ -329,10 +330,10 @@ export function TicketFactsEditor(props: { ticket: TicketDetails; write: TicketW
             <FormField
               id={fieldId(field)}
               label={fieldLabel[field]}
-              // Closed is never offered here: a resolved ticket says where Close ticket is, and keeps
-              // the line while the draft moves it on, so nothing below moves.
+              // Closed is never offered here: a ticket the reader may close says where Close ticket
+              // is, and keeps the line while the draft moves it on, so nothing below moves.
               hint={
-                field === 'status' && current.status === 'RESOLVED'
+                field === 'status' && props.ticket.allowedActions.includes('CLOSE')
                   ? t('tickets.editor.closeHint')
                   : undefined
               }

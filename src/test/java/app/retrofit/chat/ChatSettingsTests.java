@@ -41,13 +41,14 @@ class ChatSettingsTests extends RandomPortContext {
 	@BeforeEach
 	void setUp() {
 		users = new TestUsers(jdbc, passwordEncoder);
-		store.change(new ChatSettingsChange(false, false, true, false, "chat-gemini", "AT_ONCE", "OFF"));
+		store.change(new ChatSettingsChange(false, false, true, false, "chat-gemini", "AT_ONCE", "OFF", false));
 	}
 
-	/// The suites share one row of settings, and most pass `null` for the reasoning, so none inherits an effort.
+	/// The suites share one row of settings, and most pass `null` for the reasoning and the actions, so none inherits an
+	/// effort or stopped actions.
 	@AfterEach
-	void storeNoReasoning() {
-		store.change(new ChatSettingsChange(null, null, null, null, null, null, "OFF"));
+	void storeNoReasoningAndAllowTheActions() {
+		store.change(new ChatSettingsChange(null, null, null, null, null, null, "OFF", false));
 	}
 
 	@Test
@@ -61,7 +62,7 @@ class ChatSettingsTests extends RandomPortContext {
 		assertThat(enabled.getStatusCode()).isEqualTo(HttpStatus.OK);
 		assertThat(enabled.getBody()).isEqualTo(settings(true, false, "chat-gemini"));
 		assertThat(store.settings()).isEqualTo(
-				new ChatSettings(true, false, true, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF));
+				new ChatSettings(true, false, true, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF, false));
 
 		var joined = patch(session, Map.of("appTracesExported", false, "gatewayTracesJoined", true));
 		assertThat(joined.getBody()).isEqualTo(settings(false, true, "chat-gemini"));
@@ -70,12 +71,12 @@ class ChatSettingsTests extends RandomPortContext {
 		var llmSpansOff = patch(session, Map.of("appLlmSpansExported", false));
 		assertThat(llmSpansOff.getBody()).isEqualTo(settings(false, true, false, "chat-gemini"));
 		assertThat(store.settings()).isEqualTo(
-				new ChatSettings(false, true, false, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF));
+				new ChatSettings(false, true, false, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF, false));
 
 		var masking = patch(session, Map.of("presidioInApp", true));
 		assertThat(masking.getBody()).isEqualTo(settings(false, true, false, true, "chat-gemini"));
 		assertThat(store.settings()).isEqualTo(
-				new ChatSettings(false, true, false, true, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF));
+				new ChatSettings(false, true, false, true, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF, false));
 	}
 
 	@Test
@@ -105,7 +106,7 @@ class ChatSettingsTests extends RandomPortContext {
 		var changed = patch(session, Map.of("model", "chat-anthropic"));
 		assertThat(changed.getStatusCode()).isEqualTo(HttpStatus.OK);
 		assertThat(store.settings()).isEqualTo(
-				new ChatSettings(false, false, true, false, "chat-anthropic", Fallback.AT_ONCE, ReasoningEffort.OFF));
+				new ChatSettings(false, false, true, false, "chat-anthropic", Fallback.AT_ONCE, ReasoningEffort.OFF, false));
 	}
 
 	@Test
@@ -123,7 +124,7 @@ class ChatSettingsTests extends RandomPortContext {
 			assertThat(error).containsEntry("code", "model.unknown");
 		});
 		assertThat(store.settings()).isEqualTo(
-				new ChatSettings(false, false, true, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF));
+				new ChatSettings(false, false, true, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF, false));
 	}
 
 	@Test
@@ -166,7 +167,7 @@ class ChatSettingsTests extends RandomPortContext {
 			assertThat(error).containsEntry("code", "fallback.unknown");
 		});
 		assertThat(store.settings()).isEqualTo(
-				new ChatSettings(false, false, true, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF));
+				new ChatSettings(false, false, true, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF, false));
 	}
 
 	/// What a database where nobody chose yet answers. The tests share one database and its one row, so the column's
@@ -240,8 +241,8 @@ class ChatSettingsTests extends RandomPortContext {
 			assertThat(error).containsEntry("field", "reasoning");
 			assertThat(error).containsEntry("code", "reasoning.unknown");
 		});
-		assertThat(store.settings())
-				.isEqualTo(new ChatSettings(false, false, true, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF));
+		assertThat(store.settings()).isEqualTo(
+				new ChatSettings(false, false, true, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF, false));
 	}
 
 	/// Read from the column's default, as the fallback's is.
@@ -252,6 +253,46 @@ class ChatSettingsTests extends RandomPortContext {
 				WHERE table_name = 'chat_setting' AND column_name = 'reasoning'""").query(String.class).single();
 
 		assertThat(stored).isEqualTo("'OFF'::text");
+	}
+
+	/// Support staff stop the chat's actions at once, without a deployment, and allow them again (chat ADR 0022).
+	@Test
+	void supportStopsTheChatsActionsAndAllowsThemAgain() {
+		var support = users.create(Role.SUPPORT);
+		var session = login(support.email(), support.password());
+
+		var stopped = patch(session, Map.of("actionsStopped", true));
+
+		assertThat(stopped.getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(stopped.getBody()).containsEntry("actionsStopped", true);
+		assertThat(get(session).getBody()).containsEntry("actionsStopped", true);
+
+		var allowed = patch(session, Map.of("actionsStopped", false));
+
+		assertThat(allowed.getBody()).containsEntry("actionsStopped", false);
+		assertThat(get(session).getBody()).containsEntry("actionsStopped", false);
+	}
+
+	@Test
+	void customerCannotStopTheChatsActions() {
+		var customer = users.create(Role.USER);
+		var session = login(customer.email(), customer.password());
+
+		var response = patch(session, Map.of("actionsStopped", true));
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+		assertThat(response.getBody()).containsEntry("type", PROBLEMS + "auth/forbidden");
+		assertThat(store.settings().actionsStopped()).isFalse();
+	}
+
+	/// Read from the column's default, as the fallback's is: the chat acts until support staff stop it.
+	@Test
+	void untilSomeoneStopsThemTheChatsActionsAreAllowed() {
+		var stored = jdbc.sql("""
+				SELECT column_default FROM information_schema.columns
+				WHERE table_name = 'chat_setting' AND column_name = 'actions_stopped'""").query(String.class).single();
+
+		assertThat(stored).isEqualTo("false");
 	}
 
 	@Test
@@ -288,14 +329,14 @@ class ChatSettingsTests extends RandomPortContext {
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
 		assertThat(response.getBody()).containsEntry("type", PROBLEMS + "auth/forbidden");
 		assertThat(store.settings()).isEqualTo(
-				new ChatSettings(false, false, true, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF));
+				new ChatSettings(false, false, true, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF, false));
 	}
 
 	@Test
 	void aSettingLeftOutOrNullStaysAsStored() {
 		var support = users.create(Role.SUPPORT);
 		var session = login(support.email(), support.password());
-		store.change(new ChatSettingsChange(true, true, false, true, "chat-anthropic", "OFF", "HIGH"));
+		store.change(new ChatSettingsChange(true, true, false, true, "chat-anthropic", "OFF", "HIGH", true));
 		var nullSettings = new HashMap<String, Object>();
 		nullSettings.put("appTracesExported", null);
 		nullSettings.put("gatewayTracesJoined", null);
@@ -304,12 +345,14 @@ class ChatSettingsTests extends RandomPortContext {
 		nullSettings.put("model", null);
 		nullSettings.put("fallback", null);
 		nullSettings.put("reasoning", null);
+		nullSettings.put("actionsStopped", null);
 
 		for (var body : List.<Map<String, Object>>of(Map.of(), nullSettings)) {
 			var response = patch(session, body);
 
 			assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-			assertThat(response.getBody()).isEqualTo(settings(true, true, false, true, "chat-anthropic", "OFF", "HIGH"));
+			assertThat(response.getBody())
+					.isEqualTo(settings(true, true, false, true, "chat-anthropic", "OFF", "HIGH", true));
 		}
 	}
 
@@ -328,7 +371,7 @@ class ChatSettingsTests extends RandomPortContext {
 			assertThat(error).containsEntry("code", "field.required");
 		});
 		assertThat(store.settings()).isEqualTo(
-				new ChatSettings(false, false, true, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF));
+				new ChatSettings(false, false, true, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF, false));
 	}
 
 	@Test
@@ -341,7 +384,7 @@ class ChatSettingsTests extends RandomPortContext {
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
 		assertThat(response.getBody()).containsEntry("type", PROBLEMS + "malformed-request");
 		assertThat(store.settings()).isEqualTo(
-				new ChatSettings(false, false, true, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF));
+				new ChatSettings(false, false, true, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF, false));
 	}
 
 	@Test
@@ -358,12 +401,12 @@ class ChatSettingsTests extends RandomPortContext {
 
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
 		assertThat(store.settings()).isEqualTo(
-				new ChatSettings(false, false, true, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF));
+				new ChatSettings(false, false, true, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF, false));
 	}
 
 	@Test
 	void settingsHoldExactlyOneRow() {
-		store.change(new ChatSettingsChange(true, false, true, false, "chat-gemini", null, null));
+		store.change(new ChatSettingsChange(true, false, true, false, "chat-gemini", null, null, null));
 
 		var rows = jdbc.sql("SELECT count(*) FROM chat_setting").query(Long.class).single();
 
@@ -400,8 +443,14 @@ class ChatSettingsTests extends RandomPortContext {
 
 	private static Map<String, Object> settings(boolean exported, boolean joined, boolean llmSpans, boolean presidio,
 			String model, String fallback, String reasoning) {
+		return settings(exported, joined, llmSpans, presidio, model, fallback, reasoning, false);
+	}
+
+	private static Map<String, Object> settings(boolean exported, boolean joined, boolean llmSpans, boolean presidio,
+			String model, String fallback, String reasoning, boolean actionsStopped) {
 		return Map.of("appTracesExported", exported, "gatewayTracesJoined", joined, "appLlmSpansExported", llmSpans,
-				"presidioInApp", presidio, "model", model, "fallback", fallback, "reasoning", reasoning);
+				"presidioInApp", presidio, "model", model, "fallback", fallback, "reasoning", reasoning, "actionsStopped",
+				actionsStopped);
 	}
 
 	private ResponseEntity<Map<String, Object>> get(String session) {

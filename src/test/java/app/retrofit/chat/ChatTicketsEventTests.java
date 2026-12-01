@@ -24,7 +24,7 @@ class ChatTicketsEventTests extends ChatServerContext {
 
 	@BeforeEach
 	void protectPersonalDataInTheApp() {
-		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", null, null));
+		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", null, null, null));
 	}
 
 	@Test

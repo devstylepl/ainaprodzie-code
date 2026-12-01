@@ -2,8 +2,10 @@ package app.retrofit.chat;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
 
@@ -15,11 +17,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 /// One event of a streamed answer (chat ADR 0004): `reasoning` for each piece of the model's reasoning (chat ADR
 /// 0020), `toolStarted` when the model begins to write a tool call, `tool` when it calls the tool, `tickets` when a
-/// tool returned tickets (chat ADR 0010), `token` for each piece of the answer, then `done`, or `error` in its place.
-/// The SSE event name and the `type` property are the same word.
+/// tool returned tickets (chat ADR 0010), `ticketChanged` when a tool has changed a ticket, `confirmation` when a tool
+/// has proposed a write the user confirms (chat ADR 0012), `token` for each piece of the answer, then `done`, or
+/// `error` in its place. The SSE event name and the `type` property are the same word.
 @Schema(name = "ChatEvent", discriminatorProperty = "type",
 		oneOf = { ChatEvent.Reasoning.class, ChatEvent.ToolCallStarted.class, ChatEvent.ToolCall.class,
-				ChatEvent.Tickets.class, ChatEvent.Token.class, ChatEvent.Done.class, ChatEvent.Error.class },
+				ChatEvent.Tickets.class, ChatEvent.Token.class, ChatEvent.Done.class, ChatEvent.Error.class,
+				ChatEvent.TicketChanged.class, ChatEvent.Confirmation.class },
 		discriminatorMapping = {
 				@DiscriminatorMapping(value = ChatEvent.REASONING, schema = ChatEvent.Reasoning.class),
 				@DiscriminatorMapping(value = ChatEvent.TOOL_STARTED, schema = ChatEvent.ToolCallStarted.class),
@@ -27,7 +31,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 				@DiscriminatorMapping(value = ChatEvent.TICKETS, schema = ChatEvent.Tickets.class),
 				@DiscriminatorMapping(value = ChatEvent.TOKEN, schema = ChatEvent.Token.class),
 				@DiscriminatorMapping(value = ChatEvent.DONE, schema = ChatEvent.Done.class),
-				@DiscriminatorMapping(value = ChatEvent.ERROR, schema = ChatEvent.Error.class) })
+				@DiscriminatorMapping(value = ChatEvent.ERROR, schema = ChatEvent.Error.class),
+				@DiscriminatorMapping(value = ChatEvent.TICKET_CHANGED, schema = ChatEvent.TicketChanged.class),
+				@DiscriminatorMapping(value = ChatEvent.CONFIRMATION, schema = ChatEvent.Confirmation.class) })
 sealed interface ChatEvent {
 
 	String REASONING = "reasoning";
@@ -43,6 +49,10 @@ sealed interface ChatEvent {
 	String DONE = "done";
 
 	String ERROR = "error";
+
+	String TICKET_CHANGED = "ticketChanged";
+
+	String CONFIRMATION = "confirmation";
 
 	/// The discriminator, which is also the SSE event name.
 	String type();
@@ -144,6 +154,39 @@ sealed interface ChatEvent {
 		@Schema(requiredMode = REQUIRED, allowableValues = ERROR)
 		public String type() {
 			return ERROR;
+		}
+
+	}
+
+	/// A tool has changed the ticket `reference`, so the SPA refreshes what it shows of it (chat ADR 0011).
+	@Schema(name = "ChatTicketChangedEvent")
+	record TicketChanged(@Schema(requiredMode = REQUIRED, example = "RET-1042") String reference)
+			implements ChatEvent {
+
+		@Override
+		@JsonProperty
+		@Schema(requiredMode = REQUIRED, allowableValues = TICKET_CHANGED)
+		public String type() {
+			return TICKET_CHANGED;
+		}
+
+	}
+
+	/// A tool has proposed `action`, which nothing has performed: the user confirms or rejects it on a card, by
+	/// `proposalId` (chat ADR 0012). The cards of the proposed actions it `supersedes` say they were replaced.
+	@Schema(name = "ChatConfirmationEvent")
+	record Confirmation(@Schema(requiredMode = REQUIRED) UUID proposalId,
+			@Schema(requiredMode = REQUIRED) ProposedAction action,
+			@Schema(requiredMode = REQUIRED, description = "When the proposed action expires undecided")
+			Instant expiresAt,
+			@Schema(requiredMode = REQUIRED, description = "The proposed actions of earlier turns this one replaces")
+			List<UUID> supersedes) implements ChatEvent {
+
+		@Override
+		@JsonProperty
+		@Schema(requiredMode = REQUIRED, allowableValues = CONFIRMATION)
+		public String type() {
+			return CONFIRMATION;
 		}
 
 	}

@@ -3,10 +3,8 @@ package app.retrofit.chat;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
@@ -101,10 +99,10 @@ class TicketReadTools {
 		var callerId = caller.id();
 		try {
 			var organizationId = organization == null || organization.isBlank() ? null
-					: resolve("organization", organization, organizations.visibleTo(caller), Organization::name,
-							Organization::id);
+					: VisibleNames.resolve("organization", organization, organizations.visibleTo(caller),
+							Organization::name).id();
 			var teamId = team == null || team.isBlank() ? null
-					: resolve("team", team, organizations.teamsVisibleTo(caller), Team::name, Team::id);
+					: VisibleNames.resolve("team", team, organizations.teamsVisibleTo(caller), Team::name).id();
 			var filter = new TicketFilter(text, organizationId, setOf(statuses), setOf(categories), setOf(priorities),
 					teamId, Boolean.TRUE.equals(assignedToMe) ? callerId : null, slaBreached,
 					Boolean.TRUE.equals(raisedByMe) ? callerId : null, instant("createdFrom", createdFrom),
@@ -150,34 +148,6 @@ class TicketReadTools {
 						+ " you can see."));
 	}
 
-	/// A single exact match ignoring case first, then a single match containing the name. Several matches are
-	/// listed for the model to choose from; the server never picks one. The names listed are ones the user may see.
-	private static <T> UUID resolve(String kind, String name, List<T> visible, Function<T, String> nameOf,
-			Function<T, UUID> idOf) {
-		var wanted = name.strip().toLowerCase(Locale.ROOT);
-		var exact = visible.stream().filter(item -> nameOf.apply(item).toLowerCase(Locale.ROOT).equals(wanted))
-				.toList();
-		var matches = exact.isEmpty()
-				? visible.stream().filter(item -> nameOf.apply(item).toLowerCase(Locale.ROOT).contains(wanted)).toList()
-				: exact;
-		if (matches.size() == 1) {
-			return idOf.apply(matches.getFirst());
-		}
-		if (matches.size() > 1) {
-			throw new UnresolvedCriterion("'" + name + "' matches several " + kind + "s you can see: "
-					+ names(matches, nameOf) + ". Ask the user which one.");
-		}
-		if (visible.isEmpty()) {
-			throw new UnresolvedCriterion("No " + kind + " named '" + name + "': you can see no " + kind + "s.");
-		}
-		throw new UnresolvedCriterion("No " + kind + " named '" + name + "' among those you can see: "
-				+ names(visible, nameOf) + ".");
-	}
-
-	private static <T> String names(List<T> items, Function<T, String> nameOf) {
-		return items.stream().map(nameOf).collect(Collectors.joining(", "));
-	}
-
 	private static @Nullable Instant instant(String parameter, @Nullable String value) {
 		if (value == null || value.isBlank()) {
 			return null;
@@ -192,7 +162,7 @@ class TicketReadTools {
 	}
 
 	/// The field errors of a validation problem, such as [TicketFilter]'s refusal of its instants.
-	private static List<FieldError> fieldErrors(ProblemException problem) {
+	static List<FieldError> fieldErrors(ProblemException problem) {
 		var properties = problem.getBody().getProperties();
 		if (properties != null && properties.get("errors") instanceof List<?> errors) {
 			return errors.stream().filter(FieldError.class::isInstance).map(FieldError.class::cast).toList();
@@ -224,15 +194,6 @@ class TicketReadTools {
 
 	private static <T> Set<T> setOf(@Nullable List<T> values) {
 		return values == null ? Set.of() : Set.copyOf(values);
-	}
-
-	/// A criterion that cannot be resolved; its message is what the model reads.
-	private static final class UnresolvedCriterion extends RuntimeException {
-
-		UnresolvedCriterion(String message) {
-			super(message);
-		}
-
 	}
 
 }

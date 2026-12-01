@@ -27,7 +27,7 @@ class SwitchedSpanExporterTests {
 		var masked = new MaskingSpanExporter(exported, text -> "masked");
 
 		var result = new SwitchedSpanExporter(masked, exported,
-				() -> new ChatSettings(true, false, true, true, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF))
+				() -> new ChatSettings(true, false, true, true, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF, false))
 				.export(spans(2));
 
 		assertThat(result.isSuccess()).isTrue();
@@ -42,7 +42,7 @@ class SwitchedSpanExporterTests {
 		});
 
 		var result = new SwitchedSpanExporter(masked, exported,
-				() -> new ChatSettings(true, false, true, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF))
+				() -> new ChatSettings(true, false, true, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF, false))
 				.export(spans(2));
 
 		assertThat(result.isSuccess()).isTrue();
@@ -57,7 +57,7 @@ class SwitchedSpanExporterTests {
 		});
 
 		var result = new SwitchedSpanExporter(delegate, exported,
-				() -> new ChatSettings(false, false, true, true, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF))
+				() -> new ChatSettings(false, false, true, true, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF, false))
 				.export(spans(2));
 
 		assertThat(result.isSuccess()).isTrue();
@@ -98,7 +98,7 @@ class SwitchedSpanExporterTests {
 			}
 		};
 		var gate = new SwitchedSpanExporter(delegate, delegate,
-				() -> new ChatSettings(false, false, true, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF));
+				() -> new ChatSettings(false, false, true, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF, false));
 
 		gate.flush();
 		gate.shutdown();

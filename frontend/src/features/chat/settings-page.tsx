@@ -19,6 +19,31 @@ import {
 
 type Half = 'on' | 'off'
 
+/** The keys of a switch's half: the label it shows and the state a failed save names. */
+type HalfKeys = { half: Half; label: string; state: string }
+
+const ON_OFF: readonly HalfKeys[] = [
+  { half: 'on', label: 'settings.traces.on', state: 'settings.state.on' },
+  { half: 'off', label: 'settings.traces.off', state: 'settings.state.off' },
+]
+
+/** The chat's actions say Allowed and Stopped rather than Off and On, so the half pressed reads as their state. */
+const ALLOWED_STOPPED: readonly HalfKeys[] = [
+  {
+    half: 'off',
+    label: 'settings.actions.options.allowed',
+    state: 'settings.actions.states.allowed',
+  },
+  {
+    half: 'on',
+    label: 'settings.actions.options.stopped',
+    state: 'settings.actions.states.stopped',
+  },
+]
+
+/** A switch's halves in the order offered. */
+const halvesOf = (name: Switch) => (name === 'actionsStopped' ? ALLOWED_STOPPED : ON_OFF)
+
 /** Every stored setting; each has a panel of its own. */
 type Setting = keyof ChatSettings
 
@@ -32,6 +57,7 @@ type Choice = 'fallback' | 'reasoning'
 
 /** Each panel's bundle prefix under `settings`. */
 const SETTING_KEYS: Record<Setting, string> = {
+  actionsStopped: 'settings.actions',
   model: 'settings.model',
   fallback: 'settings.fallback',
   reasoning: 'settings.reasoning',
@@ -43,16 +69,21 @@ const SETTING_KEYS: Record<Setting, string> = {
 
 /**
  * Every sentence a switch can show, as keys under its prefix. The off sentence of
- * the Presidio switch is the notice that says who reads names.
+ * the Presidio switch is the notice that says who reads names, and the on sentence
+ * of the chat's actions the notice that the chat changes nothing.
  */
 const SENTENCES: Record<Switch, readonly string[]> = {
+  actionsStopped: ['offSentence', 'onSentence'],
   appTracesExported: ['offSentence', 'onMaskedSentence', 'onUnmaskedSentence'],
   gatewayTracesJoined: ['offSentence', 'onSentence', 'lockedSentence'],
   appLlmSpansExported: ['offSentence', 'onSentence', 'lockedSentence'],
   presidioInApp: ['offSentence', 'onSentence'],
 }
 
-const NOTICES: ReadonlySet<string> = new Set(['presidioInApp.offSentence'])
+const NOTICES: ReadonlySet<string> = new Set([
+  'presidioInApp.offSentence',
+  'actionsStopped.onSentence',
+])
 
 /**
  * Each choice's key under its setting's `.options`, `.sentences` and `.states`, in the order the toggle offers
@@ -161,7 +192,7 @@ function modelChoices(models: readonly string[], stored: ChatSettings | undefine
 /** How long the line under a toggle says it was saved before it goes quiet again. */
 const SAVED_MS = 5000
 
-/** The support-only settings page: the LiteLLM alias the chat asks, when a question goes to that alias's fallback model, whether a question asks the model to reason before it answers, whether the app calls Presidio itself, whether it sends its own spans to Phoenix, whether LiteLLM's calls of one question share a trace without them, and whether the app's model span is an LLM span counting the tokens beside LiteLLM's. */
+/** The support-only settings page: whether the chat's actions are stopped, the LiteLLM alias the chat asks, when a question goes to that alias's fallback model, whether a question asks the model to reason before it answers, whether the app calls Presidio itself, whether it sends its own spans to Phoenix, whether LiteLLM's calls of one question share a trace without them, and whether the app's model span is an LLM span counting the tokens beside LiteLLM's. */
 export function SettingsPage() {
   const { t } = useTranslation('chat')
   const { t: tCommon } = useTranslation('common')
@@ -310,7 +341,9 @@ export function SettingsPage() {
 
   const switchPanel = (name: Switch) => {
     const keys = SETTING_KEYS[name]
+    const halves = halvesOf(name)
     const half: Half | undefined = stored === undefined ? undefined : stored[name] ? 'on' : 'off'
+    const stateKey = halves.find((it) => it.half === half)?.state
     const shown = shownSentence(name, stored)
     const headingId = `${name}-heading`
     const sentenceId = `${name}-sentence`
@@ -323,10 +356,7 @@ export function SettingsPage() {
         />
         <SegmentedToggle<Half>
           label={t(`${keys}.title`)}
-          options={[
-            { value: 'on', label: t('settings.traces.on') },
-            { value: 'off', label: t('settings.traces.off') },
-          ]}
+          options={halves.map((it) => ({ value: it.half, label: t(it.label) }))}
           value={half}
           disabled={isLocked(name, stored)}
           describedBy={shown === undefined ? undefined : sentenceId}
@@ -342,7 +372,7 @@ export function SettingsPage() {
             .filter((sentence) => NOTICES.has(`${name}.${sentence}`))
             .map((sentence) => `${keys}.${sentence}`)}
         />
-        {feedback(name, half === undefined ? '' : t(`settings.state.${half}`))}
+        {feedback(name, stateKey === undefined ? '' : t(stateKey))}
       </Panel>
     )
   }
@@ -372,6 +402,7 @@ export function SettingsPage() {
           css={{ [FLOW_BESIDE]: { gridTemplateColumns: 'minmax(0, 640px) minmax(0, 1fr)' } }}
         >
           <Box minW="0">
+            {switchPanel('actionsStopped')}
             {modelPanel()}
             {choicePanel('fallback')}
             {choicePanel('reasoning')}

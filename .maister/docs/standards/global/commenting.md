@@ -1,10 +1,10 @@
 ## Commenting
 
 ### Let Code Speak
-Write code that explains itself through structure and naming.
+Structure and naming carry the explanation.
 
 ### Comment Sparingly
-Add brief comments only when the logic isn't self-evident from the code.
+Comment only the non-obvious why.
 
 ### No Change Comments
-Avoid comments about recent fixes or changes; comments should be timeless explanations, not changelogs.
+Comments are timeless, never changelogs.

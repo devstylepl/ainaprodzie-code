@@ -1,12 +1,14 @@
 package app.retrofit.ticket;
 
 /// A ticket's entity tag is its version in quotes, `"7"`.
-final class EntityTags {
+///
+/// Public because the chat's write tools send the version they read as `If-Match` from outside this package.
+public final class EntityTags {
 
 	private EntityTags() {
 	}
 
-	static String format(long version) {
+	public static String format(long version) {
 		return "\"" + version + "\"";
 	}
 

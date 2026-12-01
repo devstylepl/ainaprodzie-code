@@ -54,6 +54,18 @@ _Avoid_: Duplicate, copy
 The record of every change to a ticket's fields and links: who changed which field, when, and its previous and new value.
 _Avoid_: Changelog, activity log, timeline
 
+**Allowed action**:
+Something a person may do to a ticket in its current status, such as commenting, closing or linking it; decided by who they are and the ticket's status, never by what they would send.
+_Avoid_: Permission, capability, available operation
+
+**Refusal**:
+Why a person may not take an action on a ticket now: they cannot see the ticket, the action is not for them, the ticket's status rules it out, the ticket changed since they read it, or what they sent is invalid.
+_Avoid_: Denial, rejection, error
+
+**Proposed action**:
+A new ticket, a close, a public comment or an internal note that the chat has prepared at a person's request; it happens only once that same person confirms it.
+_Avoid_: Draft, pending operation, suggestion
+
 ## Status
 
 **Waiting for customer**:
@@ -107,3 +119,19 @@ _Avoid_: Fake placeholder, escaped placeholder
 **Reasoning**:
 The provider's summary of what the model thought through before the answer, not the model's raw thoughts.
 _Avoid_: Thoughts, chain of thought
+
+**Turn**:
+One question and everything the chat does to answer it: its model calls and its tool calls, up to the answer or a failure.
+_Avoid_: Request, exchange, round
+
+**Turn budget**:
+The most the model calls of one turn may cost, in US dollars.
+_Avoid_: Cost cap, token budget
+
+**Prompt variant**:
+The system prompt of one question: the common part and the part for the tools the question is given, which are a customer's, support staff's, or none while the chat actions are stopped.
+_Avoid_: Role prompt, prompt template
+
+**Chat actions**:
+The changes the chat makes to tickets for the person asking: assignments, made at once, and proposed actions, made once that person confirms them. Support staff can stop them; while they are stopped, the chat still reads tickets and answers.
+_Avoid_: Chat writes, agent actions

@@ -13,7 +13,7 @@ model_list:
       additional_drop_params: ['user']
     model_info:
       access_groups: ['app']
-  # A stronger model under the same alias.
+  # A stronger model under the same alias. Its calls cost more: raise CHAT_TURN_BUDGET with it (chat ADR 0023).
   # - model_name: chat-gemini
   #   litellm_params:
   #     model: gemini/gemini-3.8-flash
@@ -36,7 +36,7 @@ model_list:
       additional_drop_params: ['user']
     model_info:
       access_groups: ['app']
-  # A stronger and costlier model under the same alias.
+  # A stronger model under the same alias, at twenty times the price: raise CHAT_TURN_BUDGET with it (chat ADR 0023).
   # - model_name: chat-anthropic
   #   litellm_params:
   #     model: anthropic/claude-sonnet-5-5

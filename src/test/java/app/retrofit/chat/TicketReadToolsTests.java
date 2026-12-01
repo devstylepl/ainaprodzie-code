@@ -75,6 +75,22 @@ class TicketReadToolsTests extends ChatServerContext {
 		assertThat(asSupport.toString()).contains("PRJ-8812");
 	}
 
+	/// The model can tell the user what they cannot do before it calls a write tool (chat ADR 0011).
+	@Test
+	void aTicketReportsTheActionsTheUserMayTakeAsTheTicketsPageDoes() {
+		var customer = login(users.create(Role.USER));
+		var support = login(users.create(Role.SUPPORT));
+		var reference = raiseTicket(customer, "Gantt export is blank");
+
+		var asCustomer = getTicket(customer, reference).get("allowedActions");
+		var asSupport = getTicket(support, reference).get("allowedActions");
+
+		assertThat(actions(asCustomer)).doesNotContain("ASSIGN")
+				.containsExactlyInAnyOrderElementsOf(actions(ticket(customer, reference).get("allowedActions")));
+		assertThat(actions(asSupport)).contains("ASSIGN")
+				.containsExactlyInAnyOrderElementsOf(actions(ticket(support, reference).get("allowedActions")));
+	}
+
 	/// The question is one operation: its context block and every tool call share one lookup.
 	@Test
 	void aQuestionWithSeveralToolCallsLooksTheCallerUpOnce() {
@@ -117,7 +133,8 @@ class TicketReadToolsTests extends ChatServerContext {
 		var result = search(session, "{\"organization\":\"Globex\"}");
 
 		assertThat(result.get("message").asString())
-				.isEqualTo("No organization named 'Globex' among those you can see: " + own + ".")
+				.isEqualTo("No organization named 'Globex' among those you can see: " + own + ". Ask the user which one "
+						+ "they mean.")
 				.doesNotContain(other);
 	}
 
@@ -230,6 +247,10 @@ class TicketReadToolsTests extends ChatServerContext {
 
 	private JsonNode toolResult() {
 		return JSON.readTree(model.toolResults().getFirst());
+	}
+
+	private static List<String> actions(JsonNode actions) {
+		return actions.valueStream().map(JsonNode::asString).toList();
 	}
 
 	private static List<String> references(JsonNode tickets) {

@@ -22,10 +22,14 @@ import app.retrofit.ticket.JdbcTicketRepository.StoredLink;
 import app.retrofit.ticket.TicketChanges.Field;
 
 /// The write side of tickets. Every command reads its caller once, refuses before writing anything, and answers with
-/// the ticket as [TicketQueries] renders it. Transactions stay at READ COMMITTED: a duplicate waiting on an
-/// `Idempotency-Key` claim must see the owner's committed row, not fail serialization.
+/// the ticket as [TicketQueries] renders it. A refusal is a [TicketRefusedException], except where no [TicketAction]
+/// decides: raising a ticket as support staff, a missing `If-Match` and a reused `Idempotency-Key` stay a plain
+/// `ProblemException`. Transactions stay at READ COMMITTED: a duplicate waiting on an `Idempotency-Key` claim must see
+/// the owner's committed row, not fail serialization.
+///
+/// Public because the chat's write tools call it from outside this package (chat ADR 0011).
 @Service
-class TicketCommands {
+public class TicketCommands {
 
 	private static final int TITLE_MAX = 200;
 
@@ -70,8 +74,8 @@ class TicketCommands {
 
 	/// Opens a ticket in the customer's organization: NEW, NORMAL, untriaged, version 0, with one CREATED entry.
 	@Transactional
-	TicketDetails create(UUID callerId, @Nullable String title, @Nullable String description, @Nullable String category,
-			@Nullable String idempotencyKey) {
+	public TicketDetails create(UUID callerId, @Nullable String title, @Nullable String description,
+			@Nullable String category, @Nullable String idempotencyKey) {
 		if (!(callers.current(callerId) instanceof Caller.Customer customer)) {
 			throw TicketProblems.forbidden();
 		}
@@ -81,7 +85,7 @@ class TicketCommands {
 		var storedCategory = category == null ? null
 				: Validations.requireAllowed(errors, "category", category, CATEGORIES);
 		IdempotencyKeys.validate(errors, idempotencyKey);
-		Validations.throwIfInvalid(errors);
+		TicketProblems.throwIfInvalid(errors);
 
 		var now = clock.instant();
 		if (idempotencyKey != null) {
@@ -106,16 +110,16 @@ class TicketCommands {
 	/// serialize: each reads `now` after the lock, and the earliest support reply is the one `first_response_at`
 	/// keeps. The lock comes before the key claim, and create never locks a ticket, so the two cannot deadlock.
 	@Transactional
-	TicketDetails addComment(UUID callerId, String reference, @Nullable String body, @Nullable Boolean internal,
+	public TicketDetails addComment(UUID callerId, String reference, @Nullable String body, @Nullable Boolean internal,
 			@Nullable String idempotencyKey) {
 		var caller = callers.current(callerId);
 		var ticket = queries.findState(caller, reference, true).orElseThrow(() -> TicketProblems.notFound(reference));
 		var now = clock.instant();
 		var note = Boolean.TRUE.equals(internal);
 		var fromSupport = caller instanceof Caller.Support;
-		if (note && !fromSupport) {
-			throw TicketProblems.forbidden();
-		}
+		var policy = new TicketPolicy(caller, ticket.authorId(), ticket.status());
+		var action = note ? TicketAction.ADD_INTERNAL_NOTE : TicketAction.COMMENT;
+		requireForCaller(policy, action, ticket.reference());
 		var errors = new ArrayList<FieldError>();
 		var storedBody = body == null ? "" : body;
 		if (storedBody.isBlank()) {
@@ -124,7 +128,7 @@ class TicketCommands {
 		requireAtMost(errors, "body", storedBody, BODY_MAX);
 		requireNoNul(errors, "body", storedBody);
 		IdempotencyKeys.validate(errors, idempotencyKey);
-		Validations.throwIfInvalid(errors);
+		TicketProblems.throwIfInvalid(errors);
 
 		if (idempotencyKey != null) {
 			var hash = idempotencyKeys.requestHash("add-comment", ticket.reference(), storedBody, note);
@@ -133,9 +137,7 @@ class TicketCommands {
 				return render(caller, replay.get().reference());
 			}
 		}
-		if (!fromSupport && ticket.status() == TicketStatus.CLOSED) {
-			throw TicketProblems.closed(ticket.reference());
-		}
+		requireInState(policy, action, ticket.reference());
 		var commented = ticket.commented(fromSupport, note, now);
 		// The row is locked, so its version cannot have moved since the read.
 		if (!tickets.update(ticket, commented, now)) {
@@ -156,10 +158,11 @@ class TicketCommands {
 	/// closes based on one version only the first writes, see [#commit]. A blank resolution counts as absent and keeps
 	/// the stored one.
 	@Transactional
-	TicketDetails close(UUID callerId, String reference, @Nullable String resolution, @Nullable String ifMatch) {
+	public TicketDetails close(UUID callerId, String reference, @Nullable String resolution, @Nullable String ifMatch) {
 		var caller = callers.current(callerId);
 		var ticket = queries.findState(caller, reference, false).orElseThrow(() -> TicketProblems.notFound(reference));
-		var closesOnlyResolved = !isAuthor(caller, ticket);
+		var policy = new TicketPolicy(caller, ticket.authorId(), ticket.status());
+		requireForCaller(policy, TicketAction.CLOSE, ticket.reference());
 		var now = clock.instant();
 		var errors = new ArrayList<FieldError>();
 		var sentResolution = resolution == null || resolution.isBlank() ? null : resolution;
@@ -167,19 +170,14 @@ class TicketCommands {
 			requireAtMost(errors, "resolution", sentResolution, RESOLUTION_MAX);
 			requireNoNul(errors, "resolution", sentResolution);
 		}
-		Validations.throwIfInvalid(errors);
+		TicketProblems.throwIfInvalid(errors);
 
 		UnaryOperator<Ticket> close = current -> current.closed(sentResolution, now);
 		if (holds(ticket, close)) {
 			return render(caller, ticket.reference());
 		}
 		requireCurrent(ifMatch, ticket);
-		if (ticket.status() == TicketStatus.CLOSED) {
-			throw TicketProblems.alreadyClosed(ticket.reference());
-		}
-		if (closesOnlyResolved && ticket.status() != TicketStatus.RESOLVED) {
-			throw TicketProblems.notResolved(ticket.reference());
-		}
+		requireInState(policy, TicketAction.CLOSE, ticket.reference());
 		return commit(caller, ticket, close, now);
 	}
 
@@ -192,9 +190,8 @@ class TicketCommands {
 	TicketDetails update(UUID callerId, String reference, TicketChanges changes, @Nullable String ifMatch) {
 		var caller = callers.current(callerId);
 		var ticket = queries.findState(caller, reference, false).orElseThrow(() -> TicketProblems.notFound(reference));
-		if (!(caller instanceof Caller.Support)) {
-			throw TicketProblems.forbidden();
-		}
+		var policy = new TicketPolicy(caller, ticket.authorId(), ticket.status());
+		TicketPolicy.EDIT_ACTIONS.forEach(action -> requireForCaller(policy, action, ticket.reference()));
 		var errors = new ArrayList<FieldError>();
 		var status = changes.status() instanceof Field.Present<String>(var value)
 				&& TicketStatus.CLOSED.name().equals(value)
@@ -212,37 +209,44 @@ class TicketCommands {
 				yield known == null ? ticket.category() : TicketCategory.valueOf(known);
 			}
 		};
-		var team = switch (changes.teamId()) {
-			case Field.Absent<UUID> _ -> ticket.team();
-			case Field.Cleared<UUID> _ -> null;
-			case Field.Present<UUID>(var id) -> tickets.findTeam(id).orElseGet(() -> {
-				errors.add(new FieldError("teamId", "teamId.unknown", "No such team."));
-				return ticket.team();
-			});
-		};
-		var teamChanged = !Objects.equals(Ticket.idOf(team), Ticket.idOf(ticket.team()));
-		// The stored assignee is a member of the stored team (ticket_assignee_fk), so a new team never keeps them.
-		var assignee = switch (changes.assigneeId()) {
-			case Field.Absent<UUID> _ -> teamChanged ? null : ticket.assignee();
-			case Field.Cleared<UUID> _ -> null;
-			case Field.Present<UUID>(var id) when !teamChanged && id.equals(Ticket.idOf(ticket.assignee())) ->
-				ticket.assignee();
-			case Field.Present<UUID>(var id) -> assignable(errors, id, team);
-		};
-		Validations.throwIfInvalid(errors);
+		var assignment = assignment(errors, ticket, changes.teamId(), changes.assigneeId());
+		TicketProblems.throwIfInvalid(errors);
 
 		var resolution = sentResolution != null ? sentResolution : ticket.resolution();
-		UnaryOperator<Ticket> edit = current -> current.withFacts(status, resolution, priority, category, team,
-				assignee);
+		UnaryOperator<Ticket> edit = current -> current.withFacts(status, resolution, priority, category,
+				assignment.team(), assignment.assignee());
 		if (holds(ticket, edit)) {
 			return render(caller, ticket.reference());
 		}
 		requireCurrent(ifMatch, ticket);
-		if (ticket.status() == TicketStatus.CLOSED) {
-			throw TicketProblems.closed(ticket.reference());
-		}
-		requireLifecycle(ticket, status, changes.resolution(), sentResolution);
+		TicketPolicy.EDIT_ACTIONS.forEach(action -> requireInState(policy, action, ticket.reference()));
+		requireLifecycle(policy, ticket, status, changes.resolution(), sentResolution);
 		return commit(caller, ticket, edit, clock.instant());
+	}
+
+	/// Moves a ticket to a team, to a support staff member of it, or both; an absent field keeps what is stored and a
+	/// cleared one clears it, as in [#update]. Only [TicketAction#ASSIGN] decides, whatever the policy says about the
+	/// ticket's other fields (chat ADR 0011). The checks run in [#update]'s order: the caller, the fields, then an
+	/// assignment that changes nothing answers the ticket as it is whatever `If-Match` and the status, and only one
+	/// that changes something needs a current `If-Match` and an open ticket.
+	@Transactional
+	public TicketDetails assign(UUID callerId, String reference, Field<UUID> teamId, Field<UUID> assigneeId,
+			@Nullable String ifMatch) {
+		var caller = callers.current(callerId);
+		var ticket = queries.findState(caller, reference, false).orElseThrow(() -> TicketProblems.notFound(reference));
+		var policy = new TicketPolicy(caller, ticket.authorId(), ticket.status());
+		requireForCaller(policy, TicketAction.ASSIGN, ticket.reference());
+		var errors = new ArrayList<FieldError>();
+		var assignment = assignment(errors, ticket, teamId, assigneeId);
+		TicketProblems.throwIfInvalid(errors);
+
+		UnaryOperator<Ticket> assign = current -> current.withAssignment(assignment.team(), assignment.assignee());
+		if (holds(ticket, assign)) {
+			return render(caller, ticket.reference());
+		}
+		requireCurrent(ifMatch, ticket);
+		requireInState(policy, TicketAction.ASSIGN, ticket.reference());
+		return commit(caller, ticket, assign, clock.instant());
 	}
 
 	/// Replaces a ticket's title or description, for its author while it is NEW and for support staff until it is
@@ -254,7 +258,8 @@ class TicketCommands {
 			@Nullable String ifMatch) {
 		var caller = callers.current(callerId);
 		var ticket = queries.findState(caller, reference, false).orElseThrow(() -> TicketProblems.notFound(reference));
-		var editsOnlyNew = isAuthor(caller, ticket);
+		var policy = new TicketPolicy(caller, ticket.authorId(), ticket.status());
+		requireForCaller(policy, TicketAction.EDIT_CONTENT, ticket.reference());
 		var errors = new ArrayList<FieldError>();
 		var newTitle = switch (title) {
 			case Field.Absent<String> _ -> ticket.title();
@@ -266,19 +271,14 @@ class TicketCommands {
 			case Field.Cleared<String> _ -> refuseNull(errors, "description", ticket.description());
 			case Field.Present<String>(var value) -> validDescription(errors, value);
 		};
-		Validations.throwIfInvalid(errors);
+		TicketProblems.throwIfInvalid(errors);
 
 		UnaryOperator<Ticket> edit = current -> current.withContent(newTitle, newDescription);
 		if (holds(ticket, edit)) {
 			return render(caller, ticket.reference());
 		}
 		requireCurrent(ifMatch, ticket);
-		if (ticket.status() == TicketStatus.CLOSED) {
-			throw TicketProblems.closed(ticket.reference());
-		}
-		if (editsOnlyNew && ticket.status() != TicketStatus.NEW) {
-			throw TicketProblems.notEditable(ticket.reference());
-		}
+		requireInState(policy, TicketAction.EDIT_CONTENT, ticket.reference());
 		return commit(caller, ticket, edit, clock.instant());
 	}
 
@@ -340,7 +340,7 @@ class TicketCommands {
 			if (holds(current, change)) {
 				return render(caller, ticket.reference());
 			}
-			throw TicketProblems.modified(current.version());
+			throw TicketProblems.refused(new TicketRefusal.Modified(current.version()), ticket.reference());
 		}
 		tickets.audit(ticket.id(), caller.id(), now, ticket.changesTo(changed));
 		return render(caller, ticket.reference());
@@ -352,13 +352,12 @@ class TicketCommands {
 	private LinkPair lockPair(UUID callerId, String reference, String linkedReference, List<FieldError> errors) {
 		var caller = callers.current(callerId);
 		var addressed = queries.findState(caller, reference, false).orElseThrow(() -> TicketProblems.notFound(reference));
-		if (!(caller instanceof Caller.Support)) {
-			throw TicketProblems.forbidden();
-		}
+		requireForCaller(new TicketPolicy(caller, addressed.authorId(), addressed.status()), TicketAction.LINK,
+				addressed.reference());
 		var other = queries.findState(caller, linkedReference, false)
 				.orElseThrow(() -> TicketProblems.notFound(linkedReference));
 		requireAnotherTicket(errors, addressed, other);
-		Validations.throwIfInvalid(errors);
+		TicketProblems.throwIfInvalid(errors);
 
 		tickets.lockPair(addressed.id(), other.id());
 		var stored = tickets.findLink(addressed.id(), other.id()).orElse(null);
@@ -401,15 +400,6 @@ class TicketCommands {
 		return relation.name() + " " + otherTicket.reference();
 	}
 
-	/// Whether the caller acts as the ticket's author rather than as support staff; any other customer is forbidden.
-	private static boolean isAuthor(Caller caller, Ticket ticket) {
-		return switch (caller) {
-			case Caller.Customer customer when !customer.id().equals(ticket.authorId()) -> throw TicketProblems.forbidden();
-			case Caller.Customer _ -> true;
-			case Caller.Support _ -> false;
-		};
-	}
-
 	/// The resolution an edit sends, checked on its own: a blank one counts as absent, `null` is `field.required`.
 	private static @Nullable String sentResolution(List<FieldError> errors, Field<String> change) {
 		var sent = switch (change) {
@@ -429,12 +419,12 @@ class TicketCommands {
 
 	/// The rules that depend on the ticket's current status, checked only once `If-Match` has shown the caller read
 	/// that status, so a stale edit answers 412 rather than a 422 about a status the caller never saw. The status
-	/// moves only as [TicketStatus#canMoveTo] allows, a sent resolution needs a resulting status of RESOLVED, and
-	/// moving to RESOLVED needs one sent or stored.
-	private static void requireLifecycle(Ticket ticket, TicketStatus status, Field<String> change,
-			@Nullable String sentResolution) {
+	/// moves only to one of the policy's [TicketPolicy#nextStatuses], a sent resolution needs a resulting status of
+	/// RESOLVED, and moving to RESOLVED needs one sent or stored.
+	private static void requireLifecycle(TicketPolicy policy, Ticket ticket, TicketStatus status,
+			Field<String> change, @Nullable String sentResolution) {
 		var errors = new ArrayList<FieldError>();
-		if (status != ticket.status() && !ticket.status().canMoveTo(status)) {
+		if (status != ticket.status() && !policy.nextStatuses().contains(status)) {
 			errors.add(new FieldError("status", "status.not-allowed",
 					"Cannot move from " + ticket.status() + " to " + status + "."));
 		}
@@ -446,7 +436,7 @@ class TicketCommands {
 				&& ticket.resolution() == null && !(change instanceof Field.Cleared<String>)) {
 			errors.add(new FieldError("resolution", "field.required", "Resolving needs a resolution."));
 		}
-		Validations.throwIfInvalid(errors);
+		TicketProblems.throwIfInvalid(errors);
 	}
 
 	/// The title as stored, trimmed: one rule for raising and editing a ticket.
@@ -494,6 +484,29 @@ class TicketCommands {
 		};
 	}
 
+	/// The team and assignee an edit or an assignment asks for, one rule for both: an absent field keeps what is stored,
+	/// `null` clears it. The stored assignee is a member of the stored team (ticket_assignee_fk), so a new team never
+	/// keeps them.
+	private Assignment assignment(List<FieldError> errors, Ticket ticket, Field<UUID> teamId, Field<UUID> assigneeId) {
+		var team = switch (teamId) {
+			case Field.Absent<UUID> _ -> ticket.team();
+			case Field.Cleared<UUID> _ -> null;
+			case Field.Present<UUID>(var id) -> tickets.findTeam(id).orElseGet(() -> {
+				errors.add(new FieldError("teamId", "teamId.unknown", "No such team."));
+				return ticket.team();
+			});
+		};
+		var teamChanged = !Objects.equals(Ticket.idOf(team), Ticket.idOf(ticket.team()));
+		var assignee = switch (assigneeId) {
+			case Field.Absent<UUID> _ -> teamChanged ? null : ticket.assignee();
+			case Field.Cleared<UUID> _ -> null;
+			case Field.Present<UUID>(var id) when !teamChanged && id.equals(Ticket.idOf(ticket.assignee())) ->
+				ticket.assignee();
+			case Field.Present<UUID>(var id) -> assignable(errors, id, team);
+		};
+		return new Assignment(team, assignee);
+	}
+
 	/// The newly chosen assignee: a support account (`assigneeId.unknown` otherwise) that is enabled and a member of
 	/// the resulting team (`assigneeId.not-in-team` otherwise).
 	private @Nullable NamedRef assignable(List<FieldError> errors, UUID assigneeId, @Nullable NamedRef team) {
@@ -516,7 +529,22 @@ class TicketCommands {
 			throw TicketProblems.preconditionRequired();
 		}
 		if (!EntityTags.matches(ifMatch, ticket.version())) {
-			throw TicketProblems.modified(ticket.version());
+			throw TicketProblems.refused(new TicketRefusal.Modified(ticket.version()), ticket.reference());
+		}
+	}
+
+	/// Refuses what the caller's role, or their relation to the ticket, never allows; checked before anything else.
+	private static void requireForCaller(TicketPolicy policy, TicketAction action, String reference) {
+		if (policy.decide(action) instanceof TicketRefusal.NotForCaller refusal) {
+			throw TicketProblems.refused(refusal, reference);
+		}
+	}
+
+	/// Refuses what the ticket's status does not allow; checked only after `If-Match` in an edit or a close, and after
+	/// the `Idempotency-Key` replay in a comment, which takes no version.
+	private static void requireInState(TicketPolicy policy, TicketAction action, String reference) {
+		if (policy.decide(action) instanceof TicketRefusal.NotInState refusal) {
+			throw TicketProblems.refused(refusal, reference);
 		}
 	}
 
@@ -536,6 +564,9 @@ class TicketCommands {
 		if (value.indexOf('\u0000') >= 0) {
 			errors.add(new FieldError(field, "field.invalid", "Must not contain the NUL character."));
 		}
+	}
+
+	private record Assignment(@Nullable NamedRef team, @Nullable NamedRef assignee) {
 	}
 
 	/// Two tickets a link command addresses, locked, with the link stored between them and the ticket that is later.

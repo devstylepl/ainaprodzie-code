@@ -2,11 +2,22 @@ package app.retrofit.chat;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
-/// The people the asker may see, found by their full display name in a text (chat ADR 0009).
+import org.jspecify.annotations.Nullable;
+
+import app.retrofit.organization.Person;
+
+/// The people the asker may see, found by their full display name in a text (chat ADR 0009). A name that one of
+/// them has is that person; a name that several share is nobody's.
 ///
 /// A name matches when every part of it stands in the text in order, side by side, ignoring case, each with an optional
 /// Polish case ending, so "Bena Barkera" is "Ben Barker". An ending may replace a final "a" (the genitive "Grety Lind")
@@ -31,24 +42,37 @@ final class PeopleDirectory {
 
 	private static final String LETTER_AND_HYPHEN = "\\p{L}-";
 
-	private final List<Person> people;
+	private final List<Name> names;
 
-	/// The directory of the people with these display names, a name that more than one person has once.
-	PeopleDirectory(List<String> displayNames) {
-		this.people = new LinkedHashSet<>(displayNames).stream()
-				.map(name -> name.strip().split("\\s+"))
-				.filter(parts -> parts.length > 1)
-				.map(PeopleDirectory::person)
-				.toList();
+	/// The one person behind each name, by its key, that no other person of the directory has.
+	private final Map<String, UUID> onlyPeople;
+
+	/// The directory of `people`, a name that several of them have once. Names that differ only in the case of their
+	/// letters or in the whitespace between the words are one name, as the text matches them alike.
+	PeopleDirectory(List<Person> people) {
+		var forms = new LinkedHashMap<String, String>();
+		var named = new LinkedHashMap<String, Set<UUID>>();
+		for (var person : people) {
+			var parts = person.name().strip().split("\\s+");
+			if (parts.length > 1) {
+				var form = String.join(" ", parts);
+				var key = key(form);
+				forms.putIfAbsent(key, form);
+				named.computeIfAbsent(key, _ -> new HashSet<>()).add(person.id());
+			}
+		}
+		this.names = forms.values().stream().map(PeopleDirectory::name).toList();
+		this.onlyPeople = named.entrySet().stream().filter(entry -> entry.getValue().size() == 1)
+				.collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, entry -> entry.getValue().iterator().next()));
 	}
 
-	/// Where the text names a person of the directory, in the order of the text, one person for each place.
+	/// Where the text names a person of the directory, in the order of the text, one name for each place.
 	List<Match> find(String text) {
 		var candidates = new ArrayList<Candidate>();
-		for (var person : people) {
-			person.pattern().matcher(text).results().forEach(result -> {
-				var match = new Match(person.name(), result.start(), result.end());
-				candidates.add(new Candidate(match, result.group().equalsIgnoreCase(person.name())));
+		for (var name : names) {
+			name.pattern().matcher(text).results().forEach(result -> {
+				var match = new Match(name.name(), result.start(), result.end());
+				candidates.add(new Candidate(match, result.group().equalsIgnoreCase(name.name())));
 			});
 		}
 		candidates.sort(Comparator.<Candidate>comparingInt(candidate -> candidate.match().start())
@@ -65,6 +89,16 @@ final class PeopleDirectory {
 		return found;
 	}
 
+	/// The one person of the directory whose display name is `name`, and `null` when nobody or several have it: a
+	/// display name of one word is not in the directory, so nobody has it.
+	@Nullable UUID onlyPersonNamed(String name) {
+		return onlyPeople.get(key(name));
+	}
+
+	private static String key(String name) {
+		return String.join(" ", name.strip().split("\\s+")).toLowerCase(Locale.ROOT);
+	}
+
 	/// `name` as it stands in the directory, and `start` and `end` where the text writes it, `end` exclusive.
 	record Match(String name, int start, int end) {
 	}
@@ -73,17 +107,18 @@ final class PeopleDirectory {
 	private record Candidate(Match match, boolean written) {
 	}
 
-	private record Person(String name, Pattern pattern) {
+	/// A display name of the directory and the texts that write it.
+	private record Name(String name, Pattern pattern) {
 	}
 
-	private static Person person(String[] parts) {
+	private static Name name(String name) {
+		var parts = name.split(" ");
 		var regex = new StringBuilder("(?<!" + WORD_CHARACTER + ")(?<!" + LETTER_AND_HYPHEN + ")");
 		for (var index = 0; index < parts.length; index++) {
 			regex.append(index == 0 ? "" : "\\h+").append(part(parts[index]));
 		}
 		regex.append("(?!" + WORD_CHARACTER + ")(?!-\\p{L})");
-		return new Person(String.join(" ", parts),
-				Pattern.compile(regex.toString(), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE));
+		return new Name(name, Pattern.compile(regex.toString(), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE));
 	}
 
 	private static String part(String part) {

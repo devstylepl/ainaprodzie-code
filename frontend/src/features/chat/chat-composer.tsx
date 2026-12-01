@@ -84,8 +84,8 @@ export function ChatComposer({
           </Button>
         )}
       </Flex>
-      <Text fontSize="12px" color="fg.muted" mt="8px">
-        {t('readOnly')}
+      <Text fontSize="12px" color="fg.muted" mt="8px" textWrap="pretty">
+        {t('confirmHint')}
       </Text>
     </chakra.form>
   )

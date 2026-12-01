@@ -17,6 +17,44 @@
         ],
         "type" : "object"
       },
+      "ChatConfirmationEvent" : {
+        "properties" : {
+          "action" : {
+            "$ref" : "#/components/schemas/ProposedAction"
+          },
+          "expiresAt" : {
+            "description" : "When the proposed action expires undecided",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "proposalId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "supersedes" : {
+            "description" : "The proposed actions of earlier turns this one replaces",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "type" : {
+            "enum" : [
+              "confirmation"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "action",
+          "expiresAt",
+          "proposalId",
+          "supersedes",
+          "type"
+        ],
+        "type" : "object"
+      },
       "ChatDoneEvent" : {
         "properties" : {
           "type" : {
@@ -39,6 +77,7 @@
               "unavailable",
               "timeout",
               "guardrails-blocked",
+              "turn-budget-exceeded",
               "failed"
             ],
             "type" : "string"
@@ -59,9 +98,11 @@
       "ChatEvent" : {
         "discriminator" : {
           "mapping" : {
+            "confirmation" : "#/components/schemas/ChatConfirmationEvent",
             "done" : "#/components/schemas/ChatDoneEvent",
             "error" : "#/components/schemas/ChatErrorEvent",
             "reasoning" : "#/components/schemas/ChatReasoningEvent",
+            "ticketChanged" : "#/components/schemas/ChatTicketChangedEvent",
             "tickets" : "#/components/schemas/ChatTicketsEvent",
             "token" : "#/components/schemas/ChatTokenEvent",
             "tool" : "#/components/schemas/ChatToolCallEvent",
@@ -90,6 +131,12 @@
           },
           {
             "$ref" : "#/components/schemas/ChatErrorEvent"
+          },
+          {
+            "$ref" : "#/components/schemas/ChatTicketChangedEvent"
+          },
+          {
+            "$ref" : "#/components/schemas/ChatConfirmationEvent"
           }
         ]
       },
@@ -147,6 +194,9 @@
       },
       "ChatSettings" : {
         "properties" : {
+          "actionsStopped" : {
+            "type" : "boolean"
+          },
           "appLlmSpansExported" : {
             "type" : "boolean"
           },
@@ -180,6 +230,7 @@
           }
         },
         "required" : [
+          "actionsStopped",
           "appLlmSpansExported",
           "appTracesExported",
           "fallback",
@@ -192,6 +243,9 @@
       },
       "ChatSettingsChange" : {
         "properties" : {
+          "actionsStopped" : {
+            "type" : "boolean"
+          },
           "appLlmSpansExported" : {
             "type" : "boolean"
           },
@@ -214,6 +268,25 @@
             "type" : "string"
           }
         },
+        "type" : "object"
+      },
+      "ChatTicketChangedEvent" : {
+        "properties" : {
+          "reference" : {
+            "example" : "RET-1042",
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [
+              "ticketChanged"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "reference",
+          "type"
+        ],
         "type" : "object"
       },
       "ChatTicketListQuery" : {
@@ -619,6 +692,279 @@
         },
         "type" : "object"
       },
+      "ProposalConflict" : {
+        "properties" : {
+          "type" : {
+            "enum" : [
+              "conflict"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "type"
+        ],
+        "type" : "object"
+      },
+      "ProposalDone" : {
+        "properties" : {
+          "reference" : {
+            "example" : "RET-1042",
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [
+              "done"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "reference",
+          "type"
+        ],
+        "type" : "object"
+      },
+      "ProposalExpired" : {
+        "properties" : {
+          "type" : {
+            "enum" : [
+              "expired"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "type"
+        ],
+        "type" : "object"
+      },
+      "ProposalOutcome" : {
+        "discriminator" : {
+          "mapping" : {
+            "conflict" : "#/components/schemas/ProposalConflict",
+            "done" : "#/components/schemas/ProposalDone",
+            "expired" : "#/components/schemas/ProposalExpired",
+            "refused" : "#/components/schemas/ProposalRefused",
+            "rejected" : "#/components/schemas/ProposalRejected",
+            "superseded" : "#/components/schemas/ProposalSuperseded"
+          },
+          "propertyName" : "type"
+        },
+        "oneOf" : [
+          {
+            "$ref" : "#/components/schemas/ProposalDone"
+          },
+          {
+            "$ref" : "#/components/schemas/ProposalConflict"
+          },
+          {
+            "$ref" : "#/components/schemas/ProposalRefused"
+          },
+          {
+            "$ref" : "#/components/schemas/ProposalRejected"
+          },
+          {
+            "$ref" : "#/components/schemas/ProposalSuperseded"
+          },
+          {
+            "$ref" : "#/components/schemas/ProposalExpired"
+          }
+        ]
+      },
+      "ProposalRefused" : {
+        "properties" : {
+          "code" : {
+            "example" : "ticket/closed",
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [
+              "refused"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "code",
+          "type"
+        ],
+        "type" : "object"
+      },
+      "ProposalRejected" : {
+        "properties" : {
+          "type" : {
+            "enum" : [
+              "rejected"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "type"
+        ],
+        "type" : "object"
+      },
+      "ProposalSuperseded" : {
+        "properties" : {
+          "type" : {
+            "enum" : [
+              "superseded"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "type"
+        ],
+        "type" : "object"
+      },
+      "ProposedAction" : {
+        "discriminator" : {
+          "mapping" : {
+            "close" : "#/components/schemas/ProposedClose",
+            "comment" : "#/components/schemas/ProposedComment",
+            "raise" : "#/components/schemas/ProposedRaise"
+          },
+          "propertyName" : "operation"
+        },
+        "oneOf" : [
+          {
+            "$ref" : "#/components/schemas/ProposedRaise"
+          },
+          {
+            "$ref" : "#/components/schemas/ProposedClose"
+          },
+          {
+            "$ref" : "#/components/schemas/ProposedComment"
+          }
+        ]
+      },
+      "ProposedClose" : {
+        "properties" : {
+          "operation" : {
+            "enum" : [
+              "close"
+            ],
+            "type" : "string"
+          },
+          "reference" : {
+            "example" : "RET-1042",
+            "type" : "string"
+          },
+          "resolution" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "status" : {
+            "enum" : [
+              "NEW",
+              "IN_PROGRESS",
+              "WAITING_FOR_CUSTOMER",
+              "RESOLVED",
+              "CLOSED"
+            ],
+            "type" : "string"
+          },
+          "title" : {
+            "example" : "Export to PDF fails",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "operation",
+          "reference",
+          "resolution",
+          "status",
+          "title"
+        ],
+        "type" : "object"
+      },
+      "ProposedComment" : {
+        "properties" : {
+          "body" : {
+            "type" : "string"
+          },
+          "internal" : {
+            "type" : "boolean"
+          },
+          "operation" : {
+            "enum" : [
+              "comment"
+            ],
+            "type" : "string"
+          },
+          "organization" : {
+            "example" : "Acme Corp",
+            "type" : "string"
+          },
+          "reference" : {
+            "example" : "RET-1042",
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [
+              "NEW",
+              "IN_PROGRESS",
+              "WAITING_FOR_CUSTOMER",
+              "RESOLVED",
+              "CLOSED"
+            ],
+            "type" : "string"
+          },
+          "title" : {
+            "example" : "Export to PDF fails",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "body",
+          "internal",
+          "operation",
+          "organization",
+          "reference",
+          "status",
+          "title"
+        ],
+        "type" : "object"
+      },
+      "ProposedRaise" : {
+        "properties" : {
+          "category" : {
+            "enum" : [
+              "BUG",
+              "QUESTION",
+              "FEATURE_REQUEST"
+            ],
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "operation" : {
+            "enum" : [
+              "raise"
+            ],
+            "type" : "string"
+          },
+          "title" : {
+            "example" : "Export to PDF fails",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "category",
+          "description",
+          "operation",
+          "title"
+        ],
+        "type" : "object"
+      },
       "ResponseSla" : {
         "properties" : {
           "breached" : {
@@ -861,6 +1207,24 @@
       },
       "TicketDetails" : {
         "properties" : {
+          "allowedActions" : {
+            "description" : "What the caller may do to the ticket in its current status",
+            "items" : {
+              "enum" : [
+                "EDIT_CONTENT",
+                "CHANGE_STATUS",
+                "CLASSIFY",
+                "ASSIGN",
+                "COMMENT",
+                "ADD_INTERNAL_NOTE",
+                "CLOSE",
+                "LINK"
+              ],
+              "type" : "string"
+            },
+            "type" : "array",
+            "uniqueItems" : true
+          },
           "comments" : {
             "items" : {
               "$ref" : "#/components/schemas/TicketComment"
@@ -869,6 +1233,10 @@
           },
           "description" : {
             "type" : "string"
+          },
+          "fieldsEditable" : {
+            "description" : "Whether the caller may edit the ticket's fields, which needs CHANGE_STATUS, CLASSIFY and ASSIGN at once",
+            "type" : "boolean"
           },
           "history" : {
             "items" : {
@@ -881,6 +1249,21 @@
               "$ref" : "#/components/schemas/TicketLink"
             },
             "type" : "array"
+          },
+          "nextStatuses" : {
+            "description" : "The statuses the caller may change the ticket to; closing is its own action",
+            "items" : {
+              "enum" : [
+                "NEW",
+                "IN_PROGRESS",
+                "WAITING_FOR_CUSTOMER",
+                "RESOLVED",
+                "CLOSED"
+              ],
+              "type" : "string"
+            },
+            "type" : "array",
+            "uniqueItems" : true
           },
           "resolution" : {
             "type" : [
@@ -898,10 +1281,13 @@
           }
         },
         "required" : [
+          "allowedActions",
           "comments",
           "description",
+          "fieldsEditable",
           "history",
           "links",
+          "nextStatuses",
           "resolution",
           "summary",
           "version"
@@ -1449,6 +1835,150 @@
           }
         },
         "summary" : "Ask a question in a conversation and stream the answer",
+        "tags" : [
+          "chat"
+        ]
+      }
+    },
+    "/api/chat/conversations/{conversationId}/proposals/{proposalId}/confirmation" : {
+      "post" : {
+        "description" : "The outcome says what happened; a repeated confirmation answers the same outcome.",
+        "operationId" : "confirm",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "conversationId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "proposalId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProposalOutcome"
+                }
+              }
+            },
+            "description" : "The outcome"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Problem type slug: malformed-request (a conversationId or proposalId that is not a UUID)"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Problem type slug: auth/unauthenticated"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Problem type slug: auth/forbidden (missing CSRF token)"
+          }
+        },
+        "summary" : "Confirm a proposed action, which then runs as the signed-in user",
+        "tags" : [
+          "chat"
+        ]
+      }
+    },
+    "/api/chat/conversations/{conversationId}/proposals/{proposalId}/rejection" : {
+      "post" : {
+        "description" : "The outcome says what happened: rejected, or the outcome of a decision made before; a later confirmation answers rejected.",
+        "operationId" : "reject",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "conversationId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "proposalId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProposalOutcome"
+                }
+              }
+            },
+            "description" : "The outcome"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Problem type slug: malformed-request (a conversationId or proposalId that is not a UUID)"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Problem type slug: auth/unauthenticated"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Problem type slug: auth/forbidden (missing CSRF token)"
+          }
+        },
+        "summary" : "Reject a proposed action, which then never runs",
         "tags" : [
           "chat"
         ]

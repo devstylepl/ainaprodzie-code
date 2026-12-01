@@ -16,6 +16,7 @@ import { Link as RouterLink, useLocation, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { fallbackErrorKey, ProblemError } from '../../api/errors.ts'
 import { Chip } from '../../components/ui/chip.tsx'
+import { CommentSurface } from '../../components/ui/comment-surface.tsx'
 import { Lamp } from '../../components/ui/lamp.tsx'
 import { EmptyState, NotFoundMark } from '../../components/ui/empty-state.tsx'
 import { PageHeader } from '../../components/ui/page-header.tsx'
@@ -59,6 +60,7 @@ import {
   useTicket,
   type AuditedField,
   type LinkRelation,
+  type TicketAction,
   type TicketAuditEntry,
   type TicketCategory,
   type TicketDetails,
@@ -153,17 +155,13 @@ const RELOAD_FOCUS = { header: CLOSE_ID, assign: ASSIGN_ID, content: EDIT_ID, fa
 
 function TicketView(props: { ticket: TicketDetails; back: ReactNode }) {
   const { t } = useTranslation('common')
+  const [closing, setClosing] = useState(false)
   const session = useSession().data
   const isSupport = session?.roles.includes('SUPPORT') === true
-  const [closing, setClosing] = useState(false)
   const writes = useTicketWrites(props.ticket, RELOAD_FOCUS)
-  const { summary } = props.ticket
-  const closed = summary.status === 'CLOSED'
-  // Support staff close a resolved ticket; its author closes it from any status (ADR 0004).
-  const isAuthor = summary.author.id === session?.id
-  const mayClose = !closed && (isSupport ? summary.status === 'RESOLVED' : isAuthor)
-  // Support staff edit the title and description until the ticket is closed; its author while it is new.
-  const mayEdit = !closed && (isSupport || (isAuthor && summary.status === 'NEW'))
+  const { summary, allowedActions } = props.ticket
+  // The server decides what the reader may do now (ADR 0004); the page only offers it.
+  const may = (action: TicketAction) => allowedActions.includes(action)
   // Support await this customer's answer: the status line offers Reply, and the close dialog asks first.
   const awaitsAnswer = !isSupport && summary.status === 'WAITING_FOR_CUSTOMER'
   const teams = useTeams(session?.id ?? '', isSupport)
@@ -181,7 +179,7 @@ function TicketView(props: { ticket: TicketDetails; back: ReactNode }) {
   // In the header's row with the status line that names the assignee, so taking a ticket is one
   // press at the top of the page. It leads the trailing actions, so its going moves none of them.
   // It waits for the reader's own team, which the write sets with them.
-  const assignAction = isSupport && !closed && session && summary.assignee?.id !== session.id && (
+  const assignAction = may('ASSIGN') && session && summary.assignee?.id !== session.id && (
     <Button
       id={ASSIGN_ID}
       variant="outline"
@@ -203,7 +201,7 @@ function TicketView(props: { ticket: TicketDetails; back: ReactNode }) {
     </Button>
   )
 
-  const closeAction = mayClose && (
+  const closeAction = may('CLOSE') && (
     <Button
       id={CLOSE_ID}
       variant="outline"
@@ -263,12 +261,12 @@ function TicketView(props: { ticket: TicketDetails; back: ReactNode }) {
               key={writes.content.key}
               ticket={props.ticket}
               clock={isSupport}
-              mayEdit={mayEdit}
+              mayEdit={may('EDIT_CONTENT')}
               authorEdits={!isSupport}
               write={writes.content}
             />
             {/* Support staff edit a resolved ticket's resolution in the details editor instead. */}
-            {(closed || (!isSupport && summary.status === 'RESOLVED')) && (
+            {(summary.status === 'CLOSED' || (!isSupport && summary.status === 'RESOLVED')) && (
               <Resolution ticket={props.ticket} />
             )}
             <Panel>
@@ -277,8 +275,8 @@ function TicketView(props: { ticket: TicketDetails; back: ReactNode }) {
               <CommentComposer
                 reference={summary.reference}
                 organization={summary.organization.name}
-                closed={closed}
-                isSupport={isSupport}
+                mayComment={may('COMMENT')}
+                mayAddNote={may('ADD_INTERNAL_NOTE')}
                 write={writes.comment}
               />
             </Panel>
@@ -298,8 +296,7 @@ function TicketView(props: { ticket: TicketDetails; back: ReactNode }) {
               isSupport={isSupport}
               alert={writes.facts.top}
               editor={
-                isSupport &&
-                !closed && (
+                props.ticket.fieldsEditable && (
                   <TicketFactsEditor
                     key={writes.facts.key}
                     ticket={props.ticket}
@@ -310,7 +307,7 @@ function TicketView(props: { ticket: TicketDetails; back: ReactNode }) {
             />
           </Box>
           <Box minW="0" css={{ [FACTS_BESIDE]: { gridColumn: '1', gridRow: '3' } }}>
-            <Links ticket={props.ticket} isSupport={isSupport} write={writes.links} />
+            <Links ticket={props.ticket} mayLink={may('LINK')} write={writes.links} />
             <History ticket={props.ticket} />
           </Box>
         </Grid>
@@ -614,21 +611,11 @@ function Conversation(props: { ticket: TicketDetails }) {
   return (
     <Stack as="ol" gap="12px" listStyleType="none">
       {props.ticket.comments.map((comment) => (
-        <Box
+        <CommentSurface
           as="li"
           key={comment.id}
-          data-internal={comment.internal}
-          borderWidth="ink"
-          // Dashed amber: a note is set apart as not public, never as trouble.
-          borderStyle={comment.internal ? 'dashed' : 'solid'}
-          // Support staff write on a sheet under an ink edge, the customer on a card under a hairline.
-          borderColor={
-            comment.internal ? 'amber.border' : comment.fromSupport ? 'border.control' : 'border'
-          }
-          borderRadius="control"
-          bg={comment.internal ? 'amber.subtle' : comment.fromSupport ? 'bg.panel' : 'bg.subtle'}
-          px="16px"
-          py="12px"
+          internal={comment.internal}
+          fromSupport={comment.fromSupport}
         >
           <Flex
             gap="8px"
@@ -654,7 +641,7 @@ function Conversation(props: { ticket: TicketDetails }) {
           <Text whiteSpace="pre-wrap" overflowWrap="anywhere">
             {comment.body}
           </Text>
-        </Box>
+        </CommentSurface>
       ))}
     </Stack>
   )
@@ -681,12 +668,12 @@ interface Removed {
 }
 
 /**
- * The ticket's links. A customer reads them, and sees no panel when there are
- * none; support always sees the panel, removes a link in one click, with an
- * Undo until the next removal or Link a ticket, and links another ticket below
- * the list.
+ * The ticket's links. A reader who may not link reads them, and sees no panel
+ * when there are none; one who may always sees the panel, removes a link in one
+ * click, with an Undo until the next removal or Link a ticket, and links
+ * another ticket below the list.
  */
-function Links(props: { ticket: TicketDetails; isSupport: boolean; write: TicketWrites['links'] }) {
+function Links(props: { ticket: TicketDetails; mayLink: boolean; write: TicketWrites['links'] }) {
   const { t } = useTranslation('common')
   const origin = useLocation().state as unknown
   const refocus = useRef<LinkFocus>(undefined)
@@ -718,7 +705,7 @@ function Links(props: { ticket: TicketDetails; isSupport: boolean; write: Ticket
     ;(button ?? linkForm)?.focus()
   }, [writing, links])
 
-  if (!props.isSupport && links.length === 0) return null
+  if (!props.mayLink && links.length === 0) return null
 
   const track = (target: LinkFocus) => {
     refocus.current = target
@@ -782,14 +769,14 @@ function Links(props: { ticket: TicketDetails; isSupport: boolean; write: Ticket
                 </RouterLink>
               </Link>
               <Text
-                flex={props.isSupport ? '1' : undefined}
-                minW={props.isSupport ? '120px' : '0'}
+                flex={props.mayLink ? '1' : undefined}
+                minW={props.mayLink ? '120px' : '0'}
                 overflowWrap="anywhere"
               >
                 {link.title}
               </Text>
               <Chip>{label(t, STATUS_KEYS, link.status)}</Chip>
-              {props.isSupport && (
+              {props.mayLink && (
                 <Button
                   variant="ghost"
                   size="xs"
@@ -837,7 +824,7 @@ function Links(props: { ticket: TicketDetails; isSupport: boolean; write: Ticket
           </Button>
         </Flex>
       )}
-      {props.isSupport && (
+      {props.mayLink && (
         <LinkTicketForm
           reference={reference}
           linked={linked}

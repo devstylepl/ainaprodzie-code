@@ -22,24 +22,6 @@ export const STATUS_KEYS: Record<TicketStatus, string> = {
 
 export const STATUSES = Object.keys(STATUS_KEYS) as TicketStatus[]
 
-/**
- * The statuses support staff may set from each status (ADR 0004): nothing
- * returns to new, a resolved ticket only reopens, and closing is its own action.
- * The server decides; this only keeps impossible moves out of the select.
- */
-const NEXT_STATUSES: Record<TicketStatus, TicketStatus[]> = {
-  NEW: ['IN_PROGRESS', 'WAITING_FOR_CUSTOMER', 'RESOLVED'],
-  IN_PROGRESS: ['WAITING_FOR_CUSTOMER', 'RESOLVED'],
-  WAITING_FOR_CUSTOMER: ['IN_PROGRESS', 'RESOLVED'],
-  RESOLVED: ['IN_PROGRESS'],
-  CLOSED: [],
-}
-
-/** A status newer than this bundle offers no moves rather than throwing. */
-export function nextStatuses(status: TicketStatus): TicketStatus[] {
-  return (NEXT_STATUSES as Record<string, TicketStatus[] | undefined>)[status] ?? []
-}
-
 export const PRIORITY_KEYS: Record<TicketPriority, string> = {
   LOW: 'tickets.priority.LOW',
   NORMAL: 'tickets.priority.NORMAL',

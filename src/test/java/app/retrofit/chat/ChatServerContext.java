@@ -2,11 +2,18 @@ package app.retrofit.chat;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.BufferedReader;
+import java.io.EOFException;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ParameterizedTypeReference;
@@ -42,6 +49,9 @@ abstract class ChatServerContext extends RandomPortContext {
 	@Autowired
 	PasswordEncoder passwordEncoder;
 
+	@Autowired
+	private ChatSettingStore chatSettings;
+
 	TestUsers users;
 
 	@BeforeEach
@@ -49,8 +59,24 @@ abstract class ChatServerContext extends RandomPortContext {
 		users = new TestUsers(jdbc, passwordEncoder);
 	}
 
+	/// The suites share one row of settings, so none inherits the chat's actions stopped.
+	@AfterEach
+	void allowTheActions() {
+		storeActionsStopped(false);
+	}
+
+	/// Stores the chat's actions stopped, or allowed again (chat ADR 0022).
+	void storeActionsStopped(boolean stopped) {
+		chatSettings.change(new ChatSettingsChange(null, null, null, null, null, null, null, stopped));
+	}
+
 	String login(TestUser user) {
 		return login(user.email(), user.password());
+	}
+
+	/// `name` with a random last word, so no other account of the suite's database has it.
+	static String unique(String name) {
+		return name + " " + UUID.randomUUID().toString().substring(0, 8);
 	}
 
 	/// Asks `text` in a new conversation.
@@ -89,6 +115,39 @@ abstract class ChatServerContext extends RandomPortContext {
 				.retrieve()
 				.toBodilessEntity()
 				.getStatusCode();
+	}
+
+	/// Confirms the proposed action of a `confirmation` event's data, and returns the outcome.
+	JsonNode confirm(String session, UUID conversationId, JsonNode proposal) {
+		var csrf = primeCsrf();
+		var response = http().post()
+				.uri("/api/chat/conversations/{conversationId}/proposals/{proposalId}/confirmation", conversationId,
+						proposal.get("proposalId").asString())
+				.header("X-XSRF-TOKEN", csrf.header())
+				.header(HttpHeaders.COOKIE, csrf.cookie() + "; SESSION=" + session)
+				.retrieve()
+				.toEntity(String.class);
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+		return JSON.readTree(response.getBody());
+	}
+
+	/// Rejects the proposed action of a `confirmation` event's data, and returns the outcome.
+	JsonNode reject(String session, UUID conversationId, JsonNode proposal) {
+		var csrf = primeCsrf();
+		var response = http().post()
+				.uri("/api/chat/conversations/{conversationId}/proposals/{proposalId}/rejection", conversationId,
+						proposal.get("proposalId").asString())
+				.header("X-XSRF-TOKEN", csrf.header())
+				.header(HttpHeaders.COOKIE, csrf.cookie() + "; SESSION=" + session)
+				.retrieve()
+				.toEntity(String.class);
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+		return JSON.readTree(response.getBody());
+	}
+
+	/// The data of the reply's `confirmation` events, in order.
+	static List<JsonNode> confirmations(Reply reply) {
+		return reply.events().stream().filter(event -> event.name().equals("confirmation")).map(Event::data).toList();
 	}
 
 	/// Raises a ticket as the customer signed in with `session` and returns its reference.
@@ -179,6 +238,65 @@ abstract class ChatServerContext extends RandomPortContext {
 		/// A response that is not a stream: its problem body.
 		JsonNode problem() {
 			return JSON.readTree(body);
+		}
+
+	}
+
+	/// A question whose answer the test reads event by event while it streams, over a socket of its own.
+	static final class OpenStream implements AutoCloseable {
+
+		private final Socket socket;
+
+		private final BufferedReader reader;
+
+		OpenStream(int port, String session, CsrfPair csrf, UUID conversationId, String text) throws IOException {
+			socket = new Socket("localhost", port);
+			socket.setSoTimeout(10_000);
+			var body = JSON.writeValueAsString(Map.of("text", text)).getBytes(StandardCharsets.UTF_8);
+			var request = "POST /api/chat/conversations/" + conversationId + "/messages HTTP/1.1\r\n"
+					+ "Host: localhost:" + port + "\r\n"
+					+ "Cookie: " + csrf.cookie() + "; SESSION=" + session + "\r\n"
+					+ "X-XSRF-TOKEN: " + csrf.header() + "\r\n"
+					+ "Accept: text/event-stream\r\n"
+					+ "Content-Type: application/json\r\n"
+					+ "Content-Length: " + body.length + "\r\n\r\n";
+			var out = socket.getOutputStream();
+			out.write(request.getBytes(StandardCharsets.US_ASCII));
+			out.write(body);
+			out.flush();
+			reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+		}
+
+		String status() throws IOException {
+			return reader.readLine();
+		}
+
+		/// The name of the next event, skipping the headers and the chunk framing.
+		String nextEvent() throws IOException {
+			for (var line = reader.readLine(); line != null; line = reader.readLine()) {
+				if (line.startsWith("event:")) {
+					return line.substring("event:".length());
+				}
+			}
+			throw new EOFException("The stream ended without an event");
+		}
+
+		/// The data of the next event named `name`, skipping the events before it.
+		JsonNode nextData(String name) throws IOException {
+			while (!nextEvent().equals(name)) {
+				// skipped
+			}
+			for (var line = reader.readLine(); line != null; line = reader.readLine()) {
+				if (line.startsWith("data:")) {
+					return JSON.readTree(line.substring("data:".length()));
+				}
+			}
+			throw new EOFException("The event " + name + " has no data");
+		}
+
+		@Override
+		public void close() throws IOException {
+			socket.close();
 		}
 
 	}

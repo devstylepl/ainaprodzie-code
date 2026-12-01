@@ -1,0 +1,12 @@
+databaseChangeLog:
+  - changeSet:
+      id: db-202611270819-chat-setting-actions-stopped
+      author: retrofit
+      context: schema
+      comment: The switch with which support staff stop the chat's actions, so the chat reads tickets and answers and changes nothing.
+      changes:
+        - sql:
+            sql: ALTER TABLE chat_setting ADD COLUMN actions_stopped boolean NOT NULL DEFAULT false;
+      rollback:
+        - sql:
+            sql: ALTER TABLE chat_setting DROP COLUMN actions_stopped;

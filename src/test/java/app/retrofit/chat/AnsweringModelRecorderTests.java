@@ -44,7 +44,7 @@ class AnsweringModelRecorderTests extends RandomPortContext {
 
 	@BeforeEach
 	void askChatGeminiAndForgetEarlierAnswers() {
-		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", null, null));
+		settings.change(new ChatSettingsChange(false, false, true, true, "chat-gemini", null, null, null));
 		recorder.take();
 	}
 

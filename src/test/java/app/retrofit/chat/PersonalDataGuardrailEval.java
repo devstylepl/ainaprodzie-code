@@ -90,7 +90,8 @@ class PersonalDataGuardrailEval {
 	/// system prompt, a question and a tool result as the app sends them reach the provider as they are.
 	@Test
 	void aRequestTheAppMaskedReachesTheProviderUnchanged() throws IOException {
-		var system = new ClassPathResource("prompts/chat-system.st").getContentAsString(StandardCharsets.UTF_8);
+		var system = SystemPrompt.compose("chat-system-customer", new ClassPathResource("prompts/chat-system.st"),
+				new ClassPathResource("prompts/chat-system-customer.st")).text();
 		var question = "Who did I ask you to remove in RET-1027, and is <PERSON_1> still at <EMAIL_ADDRESS_1>?";
 		var result = """
 				{"reference":"RET-1027","title":"Remove a user from our Taskline workspace","status":"RESOLVED",\

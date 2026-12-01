@@ -5,7 +5,10 @@ import java.util.stream.Stream;
 
 /// A support edit read as a merge patch: each field is absent (keep it), `null` (clear it) or a value. The strings
 /// are unchecked; the command validates them against its vocabulary.
-record TicketChanges(Field<String> status, Field<String> priority, Field<String> category, Field<UUID> teamId,
+///
+/// Public for its [Field], through which the chat's write tools tell [TicketCommands#assign] to keep, clear or set
+/// the assignee.
+public record TicketChanges(Field<String> status, Field<String> priority, Field<String> category, Field<UUID> teamId,
 		Field<UUID> assigneeId, Field<String> resolution) {
 
 	/// Whether the edit sends none of its fields.
@@ -14,7 +17,7 @@ record TicketChanges(Field<String> status, Field<String> priority, Field<String>
 				.allMatch(Field.Absent.class::isInstance);
 	}
 
-	sealed interface Field<T> {
+	public sealed interface Field<T> {
 
 		record Absent<T>() implements Field<T> {
 		}

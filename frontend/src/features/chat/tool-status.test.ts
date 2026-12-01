@@ -56,9 +56,72 @@ describe('toolStatus', () => {
       action: 'Reading ticket RET-1015',
     })
     expect(statusIn('en', 'getTicket', {})).toEqual({ action: 'Reading a ticket' })
-    expect(statusIn('en', 'createTicket', { title: 'x' })).toEqual({
-      action: 'Using the tool createTicket',
+    expect(statusIn('en', 'someFutureTool', { title: 'x' })).toEqual({
+      action: 'Working on the request',
     })
+    expect(statusIn('pl', 'someFutureTool', {})).toEqual({ action: 'Pracuję nad prośbą' })
+  })
+
+  it('names each write tool in words, never by its identifier', () => {
+    const line = (tool: string, args: Record<string, unknown>) => statusIn('en', tool, args)
+    expect(line('raiseTicket', { title: 'Cannot log in', description: 'x' })).toEqual({
+      action: 'Preparing a new ticket',
+      detail: 'Cannot log in',
+    })
+    expect(line('raiseTicket', {})).toEqual({ action: 'Preparing a new ticket' })
+    expect(line('closeTicket', { reference: 'RET-1031' })).toEqual({
+      action: 'Preparing to close RET-1031',
+    })
+    expect(line('addComment', { reference: 'RET-1031', body: 'x', internal: true })).toEqual({
+      action: 'Preparing an internal note on RET-1031',
+    })
+    expect(line('addComment', { reference: 'RET-1031', body: 'x', internal: false })).toEqual({
+      action: 'Preparing a public comment on RET-1031',
+    })
+    expect(line('addComment', { reference: 'RET-1031', body: 'x' })).toEqual({
+      action: 'Preparing a public comment on RET-1031',
+    })
+    expect(line('assignTicket', { reference: 'RET-1031', assignee: 'Ann Smith' })).toEqual({
+      action: 'Assigning RET-1031 to Ann Smith',
+    })
+    expect(line('assignTicket', { reference: 'RET-1031', assignee: 'me' })).toEqual({
+      action: 'Assigning RET-1031 to you',
+    })
+    expect(line('assignTicket', { reference: 'RET-1031', assignee: 'nobody' })).toEqual({
+      action: 'Removing the assignee of RET-1031',
+    })
+    expect(line('assignTicket', { reference: 'RET-1031', team: 'Billing' })).toEqual({
+      action: 'Assigning RET-1031 to team Billing',
+    })
+    expect(
+      line('assignTicket', { reference: 'RET-1031', team: 'Billing', assignee: 'Ann Smith' }),
+    ).toEqual({ action: 'Assigning RET-1031 to Ann Smith in team Billing' })
+    expect(line('assignTicket', { reference: 'RET-1031' })).toEqual({
+      action: 'Assigning RET-1031',
+    })
+  })
+
+  it('reads the write tools in Polish', () => {
+    expect(statusIn('pl', 'addComment', { reference: 'RET-1031', internal: true })).toEqual({
+      action: 'Przygotowuję notatkę wewnętrzną do RET-1031',
+    })
+    expect(statusIn('pl', 'assignTicket', { reference: 'RET-1031', assignee: 'me' })).toEqual({
+      action: 'Przypisuję RET-1031 do Ciebie',
+    })
+    expect(statusIn('pl', 'closeTicket', { reference: 'RET-1031' })).toEqual({
+      action: 'Przygotowuję zamknięcie RET-1031',
+    })
+  })
+
+  it('names a write without its ticket while the model is still writing the call', () => {
+    expect(statusIn('en', 'closeTicket', {})).toEqual({ action: 'Preparing to close a ticket' })
+    expect(statusIn('en', 'addComment', {})).toEqual({ action: 'Preparing a comment' })
+    expect(statusIn('en', 'assignTicket', {})).toEqual({ action: 'Assigning a ticket' })
+    expect(statusIn('pl', 'closeTicket', {})).toEqual({
+      action: 'Przygotowuję zamknięcie zgłoszenia',
+    })
+    expect(statusIn('pl', 'addComment', {})).toEqual({ action: 'Przygotowuję komentarz' })
+    expect(statusIn('pl', 'assignTicket', {})).toEqual({ action: 'Przypisuję zgłoszenie' })
   })
 
   it('shows values newer than the bundle raw and skips arguments of the wrong shape', () => {

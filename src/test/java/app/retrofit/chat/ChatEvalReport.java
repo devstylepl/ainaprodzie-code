@@ -1,5 +1,7 @@
 package app.retrofit.chat;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -9,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 
@@ -16,8 +19,8 @@ import org.jspecify.annotations.Nullable;
 /// two runs on different prompts can be compared case by case, and with the aliases of the model and of its judge,
 /// each followed by the provider model that answered for it in this run: an alias says which entry of LiteLLM's
 /// config was asked, and that entry's model changes with the file. It gives each case's outcome and what it spent:
-/// the model requests, the judge's included, their tokens and the time the case took, so that runs on different
-/// models compare on cost and speed too.
+/// the model requests, the judge's included, their tokens, what the chat's turns cost and the time the case took, so
+/// that runs on different models compare on cost and speed too.
 final class ChatEvalReport {
 
 	private static final int MAX_FAILURE_LENGTH = 300;
@@ -31,16 +34,22 @@ final class ChatEvalReport {
 
 	/// What one case spent. Cached input tokens are part of the input tokens, the ones the provider read from its
 	/// prompt cache; cache write tokens are the ones it wrote to it, which a provider such as Anthropic prices above
-	/// an ordinary input token.
+	/// an ordinary input token. The turn cost is what the case's turns cost in US dollars, the sum the turn budget
+	/// counts (chat ADR 0023): the chat's model calls as LiteLLM priced them, without the judge's.
 	record Spend(int modelRequests, long inputTokens, long cachedInputTokens, long cacheWriteTokens,
-			long outputTokens, Duration duration) {
+			long outputTokens, BigDecimal turnCost, Duration duration) {
 
-		static final Spend NONE = new Spend(0, 0, 0, 0, 0, Duration.ZERO);
+		static final Spend NONE = new Spend(0, 0, 0, 0, 0, BigDecimal.ZERO, Duration.ZERO);
 
 		Spend plus(Spend other) {
 			return new Spend(modelRequests + other.modelRequests, inputTokens + other.inputTokens,
 					cachedInputTokens + other.cachedInputTokens, cacheWriteTokens + other.cacheWriteTokens,
-					outputTokens + other.outputTokens, duration.plus(other.duration));
+					outputTokens + other.outputTokens, turnCost.add(other.turnCost), duration.plus(other.duration));
+		}
+
+		Spend withTurnCost(BigDecimal dollars) {
+			return new Spend(modelRequests, inputTokens, cachedInputTokens, cacheWriteTokens, outputTokens, dollars,
+					duration);
 		}
 
 	}
@@ -48,11 +57,12 @@ final class ChatEvalReport {
 	private record Line(String name, @Nullable String failure, Spend spend) {
 	}
 
-	private record Asked(SystemPrompt prompt, String modelAlias, String judgeAlias) {
+	private record Asked(List<SystemPrompt> prompts, String modelAlias, String judgeAlias) {
 	}
 
-	void prompt(SystemPrompt prompt, String modelAlias, String judgeAlias) {
-		asked = new Asked(prompt, modelAlias, judgeAlias);
+	/// The prompt variants the cases could be asked with (chat ADR 0024) and the aliases they are asked and judged by.
+	void prompts(List<SystemPrompt> prompts, String modelAlias, String judgeAlias) {
+		asked = new Asked(prompts, modelAlias, judgeAlias);
 	}
 
 	/// A call of `alias` in this run was answered by `providerModel`, as the gateway named it.
@@ -82,14 +92,14 @@ final class ChatEvalReport {
 	String render() {
 		var text = new StringBuilder(firstLine())
 				.append("\n\n| Case | Result | Model requests | Input tokens | Cached input tokens | Cache write tokens"
-						+ " | Output tokens | Seconds |\n|---|---|---|---|---|---|---|---|\n");
+						+ " | Output tokens | Turn cost (USD) | Seconds |\n|---|---|---|---|---|---|---|---|---|\n");
 		for (var line : lines) {
 			var result = line.failure() == null ? "passed" : "failed: " + line.failure().replace("|", "\\|");
 			var spend = line.spend();
 			text.append("| ").append(line.name()).append(" | ").append(result).append(" | ")
 					.append(spend.modelRequests()).append(" | ").append(spend.inputTokens()).append(" | ")
 					.append(spend.cachedInputTokens()).append(" | ").append(spend.cacheWriteTokens()).append(" | ")
-					.append(spend.outputTokens()).append(" | ")
+					.append(spend.outputTokens()).append(" | ").append(dollars(spend.turnCost())).append(" | ")
 					.append(seconds(spend.duration())).append(" |\n");
 		}
 		var passed = lines.stream().filter(line -> line.failure() == null).count();
@@ -101,6 +111,7 @@ final class ChatEvalReport {
 				.append(total.cachedInputTokens()).append(" cached, ")
 				.append(total.cacheWriteTokens()).append(" written to the cache), ")
 				.append(total.outputTokens()).append(" output tokens, ")
+				.append(dollars(total.turnCost())).append(" US dollars for the chat's turns, ")
 				.append(seconds(total.duration())).append(" s.\n")
 				.toString();
 	}
@@ -110,8 +121,11 @@ final class ChatEvalReport {
 		if (asked == null) {
 			return "Prompt unknown: the context did not start";
 		}
-		return "Prompt " + asked.prompt().name() + ", version " + asked.prompt().version() + ", model alias "
-				+ withProviderModel(asked.modelAlias()) + ", judge alias " + withProviderModel(asked.judgeAlias());
+		var variants = asked.prompts().stream()
+				.map(prompt -> prompt.name() + " " + prompt.version())
+				.collect(Collectors.joining(", "));
+		return "Prompt variants " + variants + ", model alias " + withProviderModel(asked.modelAlias())
+				+ ", judge alias " + withProviderModel(asked.judgeAlias());
 	}
 
 	private String withProviderModel(String alias) {
@@ -122,6 +136,11 @@ final class ChatEvalReport {
 			default -> "mixed: " + String.join(", ", models);
 		};
 		return alias + " (" + providerModel + ")";
+	}
+
+	/// To a ten-thousandth of a cent: a turn on the cheapest model costs less than a hundredth of one.
+	private static String dollars(BigDecimal cost) {
+		return cost.setScale(6, RoundingMode.HALF_UP).toPlainString();
 	}
 
 	private static String seconds(Duration duration) {

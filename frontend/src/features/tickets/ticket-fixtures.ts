@@ -26,6 +26,10 @@ export function ticketSummary(overrides: Partial<TicketSummary> = {}): TicketSum
   }
 }
 
+/**
+ * The ticket as support staff read it, internal note included: open and not
+ * resolved, so the server allows them everything but closing.
+ */
 export function ticketDetails(overrides: Partial<TicketDetails> = {}): TicketDetails {
   return {
     summary: ticketSummary({
@@ -80,6 +84,61 @@ export function ticketDetails(overrides: Partial<TicketDetails> = {}): TicketDet
       },
     ],
     version: 3,
+    allowedActions: [
+      'EDIT_CONTENT',
+      'CHANGE_STATUS',
+      'CLASSIFY',
+      'ASSIGN',
+      'COMMENT',
+      'ADD_INTERNAL_NOTE',
+      'LINK',
+    ],
+    nextStatuses: ['WAITING_FOR_CUSTOMER', 'RESOLVED'],
+    fieldsEditable: true,
     ...overrides,
   }
 }
+
+/** What the server allows the fixture ticket's author while it is new. */
+export const AUTHOR_MAY_WHEN_NEW = {
+  allowedActions: ['EDIT_CONTENT', 'COMMENT', 'CLOSE'],
+  nextStatuses: [],
+  fieldsEditable: false,
+} satisfies Partial<TicketDetails>
+
+/** What the server allows the fixture ticket's author while it is open past new. */
+export const AUTHOR_MAY = {
+  allowedActions: ['COMMENT', 'CLOSE'],
+  nextStatuses: [],
+  fieldsEditable: false,
+} satisfies Partial<TicketDetails>
+
+/** What the server allows the fixture ticket's author once it is closed: nothing. */
+export const AUTHOR_MAY_WHEN_CLOSED = {
+  allowedActions: [],
+  nextStatuses: [],
+  fieldsEditable: false,
+} satisfies Partial<TicketDetails>
+
+/** What the server allows support staff on a resolved ticket. */
+export const SUPPORT_MAY_WHEN_RESOLVED = {
+  allowedActions: [
+    'EDIT_CONTENT',
+    'CHANGE_STATUS',
+    'CLASSIFY',
+    'ASSIGN',
+    'COMMENT',
+    'ADD_INTERNAL_NOTE',
+    'CLOSE',
+    'LINK',
+  ],
+  nextStatuses: ['IN_PROGRESS'],
+  fieldsEditable: true,
+} satisfies Partial<TicketDetails>
+
+/** What the server allows support staff on a closed ticket. */
+export const SUPPORT_MAY_WHEN_CLOSED = {
+  allowedActions: ['COMMENT', 'ADD_INTERNAL_NOTE', 'LINK'],
+  nextStatuses: [],
+  fieldsEditable: false,
+} satisfies Partial<TicketDetails>

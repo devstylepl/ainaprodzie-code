@@ -18,8 +18,14 @@ public class ProblemException extends ErrorResponseException {
 
 	public static final URI TYPE_BASE = URI.create("https://retrofit.app/problems/");
 
-	private ProblemException(HttpStatus status, String typeSlug, String title, String detail, List<?> errors) {
+	/// For a feature's own refusal type that carries more than the body, such as the ticket's typed reason.
+	protected ProblemException(HttpStatus status, String typeSlug, String title, String detail, List<?> errors) {
 		super(status, problemDetail(status, typeSlug, title, detail, errors), null);
+	}
+
+	/// The slug of the body's type, for an in-process caller that reports the problem without its HTTP body.
+	public String typeSlug() {
+		return TYPE_BASE.relativize(getBody().getType()).toString();
 	}
 
 	/// The request needs a session the caller does not have, or no longer has.

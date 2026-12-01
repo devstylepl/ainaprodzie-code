@@ -164,9 +164,14 @@ final class StubModelServer {
 
 	/// A streamed call of the tool `name` without arguments.
 	static String toolCallStream(String name) {
+		return toolCallStream(name, NO_USAGE);
+	}
+
+	/// A streamed call of the tool `name` without arguments, then `usage`.
+	static String toolCallStream(String name, String usage) {
 		return stream("{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call-"
 				+ UUID.randomUUID() + "\",\"type\":\"function\",\"function\":{\"name\":\"" + name
-				+ "\",\"arguments\":\"{}\"}}]}", "tool_calls", NO_USAGE);
+				+ "\",\"arguments\":\"{}\"}}]}", "tool_calls", usage);
 	}
 
 	/// Streamed calls of the tool `name` in one response, one per element of `arguments`, as a provider sends calls

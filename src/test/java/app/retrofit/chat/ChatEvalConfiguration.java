@@ -1,6 +1,7 @@
 package app.retrofit.chat;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -305,7 +306,8 @@ class ChatEvalConfiguration {
 
 	/// Counts the model calls, the judge's included, and the tokens they spent, for the report: each is one request
 	/// against the provider's quota, or two when the SDK retries it. It keeps what each call read and wrote too, so a
-	/// case can follow a value through the model's input and output.
+	/// case can follow a value through the model's input and output. It knows no cost: the report's turn cost is the
+	/// chat's alone, read from the turns' spans ([ChatEvalSupport]).
 	static final class ModelRequestRecorder implements ObservationHandler<ChatModelObservationContext> {
 
 		private final AtomicInteger count = new AtomicInteger();
@@ -363,7 +365,7 @@ class ChatEvalConfiguration {
 
 		ChatEvalReport.Spend spend(Duration duration) {
 			return new ChatEvalReport.Spend(count.get(), inputTokens.get(), cachedInputTokens.get(),
-					cacheWriteTokens.get(), outputTokens.get(), duration);
+					cacheWriteTokens.get(), outputTokens.get(), BigDecimal.ZERO, duration);
 		}
 
 		void reset() {

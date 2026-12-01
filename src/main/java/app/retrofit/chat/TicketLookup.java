@@ -2,11 +2,14 @@ package app.retrofit.chat;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
 
 import app.retrofit.ticket.AuditedField;
 import app.retrofit.ticket.LinkRelation;
+import app.retrofit.ticket.TicketAction;
 import app.retrofit.ticket.TicketAuditEntry;
 import app.retrofit.ticket.TicketComment;
 import app.retrofit.ticket.TicketDetails;
@@ -34,26 +37,30 @@ sealed interface TicketLookup {
 		return new Ticket(TicketLine.of(ticket.summary()), truncate(ticket.description(), DESCRIPTION_MAX),
 				ticket.resolution(), latest(comments, LATEST_COMMENTS).stream().map(Comment::of).toList(),
 				comments.size(), ticket.links().stream().map(Link::of).toList(),
-				latest(changes, RECENT_CHANGES).stream().map(Change::of).toList());
+				latest(changes, RECENT_CHANGES).stream().map(Change::of).toList(), ticket.allowedActions());
 	}
 
 	/// The ticket the user asked for. `latestComments` and `recentChanges` are the latest ones, oldest first;
 	/// `commentCount` counts every comment the user may see. The `CREATED` entry is left out of the changes: the
-	/// summary already gives the author and the creation time.
+	/// summary already gives the author and the creation time. `allowedActions` are what the user may do to the
+	/// ticket now, so the model can refuse before it calls a write tool (chat ADR 0011).
 	record Ticket(TicketLine summary, String description, @Nullable String resolution, List<Comment> latestComments,
-			int commentCount, List<Link> links, List<Change> recentChanges) implements TicketLookup {
+			int commentCount, List<Link> links, List<Change> recentChanges, Set<TicketAction> allowedActions)
+			implements TicketLookup {
 	}
 
 	/// The same for a reference that does not exist and for one the user may not see, as the REST API's 404 is.
 	record NotFound(String message) implements TicketLookup {
 	}
 
-	/// A comment by name. A customer's ticket never holds an internal note: `find` leaves them out.
-	record Comment(String author, boolean fromSupport, boolean internal, Instant createdAt, String body) {
+	/// A comment by name, with its author's id for [PseudonymizingToolCallback]. A customer's ticket never holds an
+	/// internal note: `find` leaves them out.
+	record Comment(String author, UUID authorId, boolean fromSupport, boolean internal, Instant createdAt,
+			String body) {
 
 		static Comment of(TicketComment comment) {
-			return new Comment(comment.author().name(), comment.fromSupport(), comment.internal(),
-					comment.createdAt(), truncate(comment.body(), COMMENT_MAX));
+			return new Comment(comment.author().name(), comment.author().id(), comment.fromSupport(),
+					comment.internal(), comment.createdAt(), truncate(comment.body(), COMMENT_MAX));
 		}
 
 	}
@@ -66,12 +73,12 @@ sealed interface TicketLookup {
 
 	}
 
-	record Change(String actor, Instant changedAt, AuditedField field, @Nullable String oldValue,
+	record Change(String actor, UUID actorId, Instant changedAt, AuditedField field, @Nullable String oldValue,
 			@Nullable String newValue) {
 
 		static Change of(TicketAuditEntry entry) {
-			return new Change(entry.actor().name(), entry.changedAt(), entry.field(), truncateValue(entry.oldValue()),
-					truncateValue(entry.newValue()));
+			return new Change(entry.actor().name(), entry.actor().id(), entry.changedAt(), entry.field(),
+					truncateValue(entry.oldValue()), truncateValue(entry.newValue()));
 		}
 
 		/// A changed resolution is free text of up to 2,000 characters on both sides of the change.

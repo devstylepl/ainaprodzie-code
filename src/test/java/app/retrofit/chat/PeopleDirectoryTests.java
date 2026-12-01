@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -17,6 +18,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import app.retrofit.chat.PeopleDirectory.Match;
+import app.retrofit.organization.Person;
 
 /// Which texts name a person of the directory (chat ADR 0009): the full display name, in any case of letters and in a
 /// Polish case, on texts small enough to count the offsets by hand.
@@ -61,7 +63,12 @@ class PeopleDirectoryTests {
 	private static final Set<String> MISSED = Set.of("Samie Supporcie", "Grecie Lind", "Gilowi Ortedze",
 			"Gilu Ortedze");
 
-	private final PeopleDirectory directory = new PeopleDirectory(SEED);
+	private final PeopleDirectory directory = directoryOf(SEED.toArray(String[]::new));
+
+	/// A directory of one person for each of `names`.
+	static PeopleDirectory directoryOf(String... names) {
+		return new PeopleDirectory(Stream.of(names).map(name -> new Person(UUID.randomUUID(), name)).toList());
+	}
 
 	private static List<String> seedNames() {
 		try {
@@ -133,7 +140,7 @@ class PeopleDirectoryTests {
 
 	@Test
 	void aDisplayNameOfOneWordIsNoOne() {
-		assertThat(new PeopleDirectory(List.of("Madonna", "Sam")).find("Madonna, Madonny and Sam")).isEmpty();
+		assertThat(directoryOf("Madonna", "Sam").find("Madonna, Madonny and Sam")).isEmpty();
 	}
 
 	@Test
@@ -143,7 +150,7 @@ class PeopleDirectoryTests {
 
 	@Test
 	void aPartWithAHyphenIsOnePartWithTheEndingAtItsEnd() {
-		var hyphenated = new PeopleDirectory(List.of("Jean-Luc Picard"));
+		var hyphenated = directoryOf("Jean-Luc Picard");
 
 		assertThat(hyphenated.find("Jean-Luca Picarda, Jean-Luc Picard")).extracting(Match::name)
 				.containsExactly("Jean-Luc Picard", "Jean-Luc Picard");
@@ -152,7 +159,7 @@ class PeopleDirectoryTests {
 
 	@Test
 	void aHyphenAndALetterAfterTheNameMakeItAnotherPersonsName() {
-		var directory = new PeopleDirectory(List.of("Ann Lee"));
+		var directory = directoryOf("Ann Lee");
 
 		assertThat(directory.find("Ann Lee-Smith wrote, Ann Leea-Smith too")).isEmpty();
 		assertThat(directory.find("Ann Lee - Smith wrote, Ann Lee-, Ann Lee- 5")).extracting(Match::name)
@@ -161,7 +168,7 @@ class PeopleDirectoryTests {
 
 	@Test
 	void aLetterAndAHyphenBeforeTheNameMakeItAnotherPersonsName() {
-		var directory = new PeopleDirectory(List.of("Ann Lee"));
+		var directory = directoryOf("Ann Lee");
 
 		assertThat(directory.find("Smith-Ann Lee wrote")).isEmpty();
 		assertThat(directory.find("Smith - Ann Lee, -Ann Lee, 5-Ann Lee")).extracting(Match::name)
@@ -170,7 +177,7 @@ class PeopleDirectoryTests {
 
 	@Test
 	void theNameAsWrittenWinsOverACaseFormOfAnotherName() {
-		var directory = new PeopleDirectory(List.of("Sam Support", "Sam Supporta"));
+		var directory = directoryOf("Sam Support", "Sam Supporta");
 
 		assertThat(directory.find("Czy to Sam Supporta?")).containsExactly(new Match("Sam Supporta", 7, 19));
 		assertThat(directory.find("Czy to sam SUPPORTA?")).containsExactly(new Match("Sam Supporta", 7, 19));
@@ -179,14 +186,14 @@ class PeopleDirectoryTests {
 
 	@Test
 	void theWinningNameDoesNotDependOnTheOrderOfTheDirectory() {
-		var directory = new PeopleDirectory(List.of("Sam Supporta", "Sam Support"));
+		var directory = directoryOf("Sam Supporta", "Sam Support");
 
 		assertThat(directory.find("Czy to Sam Supporta?")).containsExactly(new Match("Sam Supporta", 7, 19));
 	}
 
 	@Test
 	void anEndingDoesNotReplaceAPartOfOneLetter() {
-		var directory = new PeopleDirectory(List.of("Jan A Kowalski"));
+		var directory = directoryOf("Jan A Kowalski");
 
 		assertThat(directory.find("Czy Jan i Kowalski, Jan y Kowalski, Jan ą Kowalski?")).isEmpty();
 		assertThat(directory.find("Czy Jan A Kowalski?")).containsExactly(new Match("Jan A Kowalski", 4, 18));
@@ -194,9 +201,19 @@ class PeopleDirectoryTests {
 
 	@Test
 	void aNameThatIsADirectoryNamePlusAnEndingIsThatPerson() {
-		var directory = new PeopleDirectory(List.of("Ann Lee"));
+		var directory = directoryOf("Ann Lee");
 
 		assertThat(directory.find("Anna Lee wrote")).containsExactly(new Match("Ann Lee", 0, 8));
+	}
+
+	@Test
+	void twoNamesThatDifferOnlyInCaseAreOneNameOfNobody() {
+		var directory = directoryOf("Ben Barker", "BEN BARKER", "Ann Lee");
+
+		assertThat(directory.find("Czy to Bena Barkera?")).extracting(Match::name).containsExactly("Ben Barker");
+		assertThat(directory.onlyPersonNamed("Ben Barker")).isNull();
+		assertThat(directory.onlyPersonNamed("ben  barker")).isNull();
+		assertThat(directory.onlyPersonNamed("ann  LEE")).isNotNull();
 	}
 
 	@Test

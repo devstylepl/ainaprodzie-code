@@ -6,5 +6,5 @@ import org.jspecify.annotations.Nullable;
 /// cannot undo what someone else changed in another since the page loaded (chat ADR 0015).
 record ChatSettingsChange(@Nullable Boolean appTracesExported, @Nullable Boolean gatewayTracesJoined,
 		@Nullable Boolean appLlmSpansExported, @Nullable Boolean presidioInApp, @Nullable String model,
-		@Nullable String fallback, @Nullable String reasoning) {
+		@Nullable String fallback, @Nullable String reasoning, @Nullable Boolean actionsStopped) {
 }

@@ -3,21 +3,34 @@
   "title": "Czat",
   "close": "Zamknij czat",
   "newConversation": "Nowa rozmowa",
-  "readOnly": "Czat tylko odczytuje zgłoszenia.",
+  "discard": {
+    "title": "Rozpocząć nową rozmowę?",
+    "body_one": "Proponowana akcja wciąż czeka na Twoje potwierdzenie. Nowa rozmowa ją odrzuci i nic nie zostanie zapisane.",
+    "body_few": "{{count}} proponowane akcje wciąż czekają na Twoje potwierdzenie. Nowa rozmowa je odrzuci i nic nie zostanie zapisane.",
+    "body_many": "{{count}} proponowanych akcji wciąż czeka na Twoje potwierdzenie. Nowa rozmowa je odrzuci i nic nie zostanie zapisane.",
+    "body_other": "{{count}} proponowanej akcji wciąż czeka na Twoje potwierdzenie. Nowa rozmowa je odrzuci i nic nie zostanie zapisane.",
+    "keep": "Wróć do rozmowy",
+    "startOver": "Zacznij od nowa"
+  },
+  "confirmHint": "Tworzenie, zamykanie i komentowanie wymaga potwierdzenia.",
   "empty": {
     "title": "Zapytaj o swoje zgłoszenia",
-    "hint": "Pytaj zwykłym językiem o zgłoszenia, które możesz zobaczyć: ich status, SLA i czas oczekiwania."
+    "hint": {
+      "base": "Pytaj zwykłym językiem o zgłoszenia, które możesz zobaczyć: ich status, SLA i czas oczekiwania.",
+      "USER": "Może też przygotować nowe zgłoszenie, komentarz lub zamknięcie zgłoszenia do Twojego potwierdzenia.",
+      "SUPPORT": "Może też przygotować komentarz, notatkę wewnętrzną lub zamknięcie zgłoszenia do Twojego potwierdzenia."
+    }
   },
   "prompts": {
     "USER": {
       "waiting": "Które nasze zgłoszenia czekają na naszą odpowiedź?",
-      "oldest": "Jak długo czeka nasze najstarsze otwarte zgłoszenie?",
+      "raise": "Zgłoś problem: eksport do PDF u mnie nie działa.",
       "resolved": "Które nasze zgłoszenia są rozwiązane, ale nie zamknięte?"
     },
     "SUPPORT": {
       "breached": "Które nowe zgłoszenia przekroczyły SLA?",
-      "assigned": "Co jest przypisane do mnie?",
-      "organization": "Które zgłoszenia Acme Corp czekają na klienta?"
+      "organization": "Które zgłoszenia Acme Corp czekają na klienta?",
+      "note": "Dodaj notatkę wewnętrzną do RET-1031: sprawdzamy logi."
     }
   },
   "ticketPrompts": {
@@ -26,7 +39,8 @@
     },
     "SUPPORT": {
       "summary": "Podsumuj to zgłoszenie",
-      "waiting": "Na co czeka klient?"
+      "waiting": "Na co czeka klient?",
+      "assign": "Przypisz to zgłoszenie do mnie"
     }
   },
   "ticketContext": {
@@ -36,8 +50,8 @@
   "askedOn": "przy {{reference}}",
   "composer": {
     "label": "Twoje pytanie",
-    "placeholder": "Zapytaj o zgłoszenia",
-    "ticketPlaceholder": "Zapytaj o {{reference}}",
+    "placeholder": "Zapytaj lub zleć zadanie",
+    "ticketPlaceholder": "Zapytaj o {{reference}} lub zleć zadanie",
     "send": "Wyślij",
     "stop": "Zatrzymaj"
   },
@@ -63,6 +77,7 @@
     "unavailable": "Czat jest teraz niedostępny. Spróbuj później.",
     "timeout": "Odpowiedź trwała zbyt długo.",
     "guardrails-blocked": "Czat nie wysłał tego pytania: rozmowa zawiera dane osobowe, które nie mogą trafić do modelu, na przykład numer karty. Usuń je z pytania i zapytaj ponownie albo zacznij nową rozmowę, jeśli są we wcześniejszej odpowiedzi.",
+    "turn-budget-exceeded": "To pytanie wymagało więcej pracy, niż może kosztować jedna odpowiedź. Zadaj węższe pytanie.",
     "failed": "Czat nie potrafił odpowiedzieć na to pytanie.",
     "request": "Nie udało się wysłać pytania."
   },
@@ -70,7 +85,20 @@
     "searchTickets": "Szukam zgłoszeń",
     "getTicket": "Czytam zgłoszenie {{reference}}",
     "getTicketUnnamed": "Czytam zgłoszenie",
-    "unknown": "Używam narzędzia {{tool}}"
+    "raise": "Przygotowuję nowe zgłoszenie",
+    "close": "Przygotowuję zamknięcie {{reference}}",
+    "closeUnnamed": "Przygotowuję zamknięcie zgłoszenia",
+    "comment": "Przygotowuję komentarz publiczny do {{reference}}",
+    "note": "Przygotowuję notatkę wewnętrzną do {{reference}}",
+    "commentUnnamed": "Przygotowuję komentarz",
+    "assign": "Przypisuję {{reference}}",
+    "assignUnnamed": "Przypisuję zgłoszenie",
+    "assignTo": "Przypisuję {{reference}}: {{assignee}}",
+    "assignToMe": "Przypisuję {{reference}} do Ciebie",
+    "assignToTeam": "Przypisuję {{reference}} do zespołu {{team}}",
+    "assignToIn": "Przypisuję {{reference}}: {{assignee}}, zespół {{team}}",
+    "unassign": "Usuwam przypisanie {{reference}}",
+    "unknown": "Pracuję nad prośbą"
   },
   "criteria": {
     "text": "tekst „{{value}}”",
@@ -88,10 +116,67 @@
     "createdTo": "utworzone przed {{value}}",
     "deadlineBefore": "termin odpowiedzi przed {{value}}"
   },
+  "proposal": {
+    "label": "Proponowana akcja",
+    "kind": {
+      "raise": "Nowe zgłoszenie",
+      "close": "Zamknięcie zgłoszenia",
+      "comment": "Komentarz publiczny",
+      "note": "Notatka wewnętrzna"
+    },
+    "audience": {
+      "comment": "Widoczny dla {{organization}}",
+      "note": "Widoczna tylko dla zespołu wsparcia"
+    },
+    "fields": {
+      "title": "Tytuł",
+      "description": "Opis",
+      "category": "Kategoria",
+      "noCategory": "Bez kategorii",
+      "resolution": "Rozwiązanie"
+    },
+    "waiting": "Nic nie zostanie zapisane, dopóki nie potwierdzisz.",
+    "confirm": {
+      "raise": "Utwórz zgłoszenie",
+      "close": "Zamknij zgłoszenie",
+      "comment": "Wyślij do {{organization}}",
+      "customerComment": "Wyślij do zespołu wsparcia",
+      "note": "Dodaj notatkę wewnętrzną"
+    },
+    "reject": "Odrzuć",
+    "outcome": {
+      "done": {
+        "raise": "Zgłoszenie utworzone:",
+        "close": "Zgłoszenie zamknięte:",
+        "comment": "Komentarz wysłany:",
+        "note": "Notatka wewnętrzna dodana:"
+      },
+      "rejected": "Odrzucono. Nic nie zostało zapisane.",
+      "conflict": "Zgłoszenie zmieniło się od czasu tej propozycji, więc nic nie zostało zapisane. Zapytaj czat ponownie.",
+      "refused": "Odmowa, więc nic nie zostało zapisane. {{reason}}",
+      "refusedReason": "Teraz nie jest to dozwolone.",
+      "actionsStopped": "Działania czatu są zatrzymane.",
+      "superseded": "Zastąpiona proponowaną akcją poniżej. Nic nie zostało zapisane.",
+      "expired": "Wygasła przed decyzją. Nic nie zostało zapisane."
+    }
+  },
   "settings": {
     "link": "Ustawienia",
     "title": "Ustawienia",
-    "subtitle": "Jakiego modelu używa czat, co robi, gdy dostawca zawiedzie, czy model rozumuje przed odpowiedzią, kto może czytać z niego dane osobowe i jak jego ślady trafiają do Phoenix.",
+    "subtitle": "Czy czat może zmieniać zgłoszenia, jakiego modelu używa, co robi, gdy dostawca zawiedzie, czy model rozumuje przed odpowiedzią, kto może czytać z niego dane osobowe i jak jego ślady trafiają do Phoenix.",
+    "actions": {
+      "title": "Działania czatu",
+      "options": {
+        "allowed": "Dozwolone",
+        "stopped": "Zatrzymane"
+      },
+      "offSentence": "Dozwolone: czat zmienia zgłoszenia w imieniu pytającego, w granicach jego uprawnień: przypisuje od razu, a zakłada, zamyka i komentuje po potwierdzeniu na karcie.",
+      "onSentence": "Zatrzymane: czat czyta zgłoszenia i odpowiada, ale niczego nie zmienia. Nie dostaje żadnego narzędzia, które zmienia zgłoszenie, a potwierdzenie proponowanej akcji kończy się teraz odmową.",
+      "states": {
+        "allowed": "dozwolone",
+        "stopped": "zatrzymane"
+      }
+    },
     "model": {
       "title": "Model",
       "sentence": "Każde pytanie z czatu trafia do tego aliasu LiteLLM; plik litellm/config.yaml przypisuje mu model dostawcy.",

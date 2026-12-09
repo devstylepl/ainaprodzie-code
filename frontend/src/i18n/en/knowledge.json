@@ -1,0 +1,72 @@
+{
+  "nav": "Knowledge base",
+  "title": "Knowledge base",
+  "intro": {
+    "support": "Articles, support rules and the resolutions of every organization's resolved tickets.",
+    "customer": "Articles and the resolutions of your organization's resolved tickets."
+  },
+  "search": {
+    "label": "Search the knowledge base",
+    "placeholder": "Describe the problem",
+    "submit": "Search"
+  },
+  "start": {
+    "title": "Describe what you need",
+    "body": "The search finds articles and resolved tickets that mean the same, even when they use other words."
+  },
+  "results": {
+    "count_one": "{{count}} source found",
+    "count_other": "{{count}} sources found",
+    "alsoMatched": "Also matched:",
+    "resolution": "Resolution:",
+    "loose": {
+      "title": "No close match.",
+      "body": {
+        "support": "These are the nearest sources, but none of them is close to the search: check what each one says before you rely on it.",
+        "customer": "These are the nearest sources, but none of them is close to your search."
+      }
+    }
+  },
+  "empty": {
+    "title": "Nothing relevant found",
+    "body": {
+      "support": "No article or resolved ticket is close enough to “{{query}}”. Try the customer's goal rather than the error they saw.",
+      "customer": "No article or resolved ticket is close enough to “{{query}}”. Try other words, or raise a ticket and support staff will answer."
+    },
+    "clear": "Clear search",
+    "raiseTicket": "Raise a ticket"
+  },
+  "unavailable": "The knowledge base cannot be searched right now. Try again in a moment.",
+  "kind": {
+    "TICKET": "Ticket resolution"
+  },
+  "visibility": {
+    "PUBLIC": "Public",
+    "INTERNAL": "Internal",
+    "ownOrganization": "Your organization",
+    "organization": "Organization"
+  },
+  "updated": "Updated {{date}}",
+  "article": {
+    "back": "Knowledge base",
+    "notFoundTitle": "Article not found",
+    "notFoundBody": "This article does not exist, or it is not visible to you.",
+    "backToResults": "Back to results",
+    "matched": "Matches your search",
+    "outline": "On this page"
+  },
+  "examples": {
+    "support": {
+      "escalation": "When should a ticket be escalated?",
+      "priority": "How do we set a ticket's priority?",
+      "sla": "What first response does Acme Corp's SLA promise?"
+    },
+    "customer": {
+      "plan": "How do I change the plan?",
+      "sso": "Why can I not sign in with single sign-on?",
+      "export": "How do I open an export in Excel?"
+    }
+  },
+  "ticketLink": "Find similar in the knowledge base",
+  "backToTicket": "Back to {{reference}}"
+}

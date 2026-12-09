@@ -1,6 +1,11 @@
 # What the app asks Presidio for (chat ADR 0007), in Presidio's own field names. Each section is sent as
 # written: `analyzer` to /analyze with the text added, `anonymizer` to /anonymize with the text and the analyzer's
-# findings added. A new recognizer goes under `ad_hoc_recognizers`; no Java changes.
+# findings added. A new recognizer goes under `ad_hoc_recognizers`; no Java changes. The masker's version is the hash
+# of this file (knowledge ADR 0004), so any edit, a comment's included, re-embeds the knowledge base once.
+#
+# The Presidio release the app runs against, never sent: a new release finds differently, so the hash covers it. The
+# evaluations run it, and compose.yaml's two images must carry it. Quoted, so YAML keeps it a string.
+release: '2.2.365'
 analyzer:
   # The app asks Presidio in English: its default NLP model, the one that finds names, is English.
   language: en
@@ -13,8 +18,8 @@ analyzer:
     - PL_PESEL
   # The analyzer finds a PESEL, with its checksum, by Presidio's own recognizer, which presidio/recognizers.yaml loads
   # for English (chat ADR 0017). LiteLLM's guardrail asks Presidio for these entities but PERSON, with these
-  # recognizers repeated in litellm/presidio-recognizers.json (chat ADR 0017); PersonalDataGuardrailTests holds the two
-  # together.
+  # recognizers repeated in litellm/presidio-recognizers.json (chat ADR 0017); personaldata.PersonalDataGuardrailTests
+  # holds the two together.
   ad_hoc_recognizers:
     # Presidio's own email recognizer accepts only registered top-level domains, so it misses the addresses of the
     # demo data, which end in the reserved `.example`. This pattern finds them too.

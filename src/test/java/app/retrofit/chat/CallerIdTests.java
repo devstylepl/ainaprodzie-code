@@ -1,7 +1,7 @@
 package app.retrofit.chat;
 
-import static app.retrofit.chat.LiteLlmConfig.alias;
-import static app.retrofit.chat.LiteLlmConfig.models;
+import static app.retrofit.personaldata.LiteLlmConfig.alias;
+import static app.retrofit.personaldata.LiteLlmConfig.models;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
@@ -30,6 +30,7 @@ import org.yaml.snakeyaml.Yaml;
 
 import com.sun.net.httpserver.HttpServer;
 
+import app.retrofit.personaldata.LiteLlmConfig;
 import tools.jackson.databind.json.JsonMapper;
 
 /// The caller's id stays in the gateway (chat ADR 0015): the app sends it as the request's `user`, and no provider

@@ -4,8 +4,10 @@ import { useTranslation } from 'react-i18next'
 import { Link as RouterLink } from 'react-router'
 import { ProblemText } from '../../components/ui/problem-text.tsx'
 import { ChatAnswer } from './chat-answer.tsx'
+import { useTurnCitations } from './chat-citations.ts'
 import { fadeIn, riseIn } from './chat-motion.ts'
 import { ChatReasoning } from './chat-reasoning.tsx'
+import { ChatSources } from './chat-sources.tsx'
 import { ChatTicketRows } from './chat-ticket-rows.tsx'
 import { ChatTrace } from './chat-trace.tsx'
 import { ProposalCard } from './proposal-card.tsx'
@@ -87,6 +89,9 @@ function ChatTurn(props: {
     ),
   )
 
+  const settled = !writing && (turn.status === 'answered' || turn.status === 'stopped')
+  const citations = useTurnCitations(turn, settled)
+
   // An error code newer than this bundle reads as the generic failure, not as another code's message.
   const errorKey =
     turn.status === 'error'
@@ -144,16 +149,20 @@ function ChatTurn(props: {
       {answer.text !== '' && (
         <Box {...fadeIn}>
           <VisuallyHidden>{t('speaker.chat')}: </VisuallyHidden>
-          <ChatAnswer text={answer.text} writing={writing} />
+          <ChatAnswer text={answer.text} writing={writing} citations={citations.links} />
         </Box>
       )}
-      {/* Once the answer is all on screen, so nothing below the text moves while it is written. */}
-      {!writing && (turn.status === 'answered' || turn.status === 'stopped') && (
-        <ChatTicketRows
-          tickets={namedTickets(turn.answer, turn.tickets).filter(
-            (ticket) => !onCards.has(ticket.reference),
-          )}
-        />
+      {/* Once the answer is all on screen, so nothing below the text moves while it is written. A stopped
+          answer keeps both, as its text may already name a ticket or cite a source. */}
+      {settled && (
+        <>
+          <ChatTicketRows
+            tickets={namedTickets(turn.answer, turn.tickets).filter(
+              (ticket) => !onCards.has(ticket.reference),
+            )}
+          />
+          <ChatSources rows={citations.rows} marked={citations.marked} />
+        </>
       )}
       {/* After the answer, which tells the user what the cards wait for. */}
       {!writing &&

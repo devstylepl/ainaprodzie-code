@@ -10,6 +10,8 @@ const config = defineConfig({
   globalCss: {
     // The scrollbar's room is kept when a short page has none, so the centred
     // column never shifts as content comes and goes (the Nothing Moves Rule).
+    // The signed-in shell never scrolls the document, only its main column,
+    // which keeps that room itself, so there the document reserves none.
     // Jersey 25 has one weight: a bold heading in it must never be faked.
     html: {
       colorScheme: 'light',
@@ -17,6 +19,7 @@ const config = defineConfig({
       scrollbarColor: 'var(--chakra-colors-fg-muted) var(--chakra-colors-bg)',
       fontSynthesis: 'none',
     },
+    'html:has([data-app-shell])': { scrollbarGutter: 'auto' },
     body: { bg: 'bg', color: 'fg', fontSize: '15px' },
     '::selection': { bg: 'fg', color: 'bg' },
     // Chakra draws placeholders in `fg.muted/80`, 3.8:1 on a panel; the full

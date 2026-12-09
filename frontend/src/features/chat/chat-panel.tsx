@@ -7,6 +7,7 @@ import { Lamp } from '../../components/ui/lamp.tsx'
 import { useSession } from '../auth/use-auth.ts'
 import { ChatComposer } from './chat-composer.tsx'
 import { panelIn } from './chat-motion.ts'
+import { CHAT_INPUT_ID } from './chat-shortcut.ts'
 import { ChatMessageList } from './chat-message-list.tsx'
 import { ChatPrompts } from './chat-prompts.tsx'
 import { ChatTicketContext } from './chat-ticket-context.tsx'
@@ -100,9 +101,11 @@ export function ChatPanel(props: { open: boolean; onClose: () => void; onFollowL
     else startOver()
   }
 
-  // Every link in the conversation is a ticket link the answer renderer made.
+  // Every link in the conversation leaves the panel's page, except a citation, which stays within it.
   const onClick = (event: MouseEvent) => {
-    if (event.target instanceof Element && event.target.closest('a')) props.onFollowLink()
+    if (event.target instanceof Element && event.target.closest('a:not([data-citation])')) {
+      props.onFollowLink()
+    }
   }
 
   return (
@@ -186,7 +189,8 @@ export function ChatPanel(props: { open: boolean; onClose: () => void; onFollowL
           onScroll={onScroll}
         >
           <Box ref={contentRef}>
-            {chat.turns.length === 0 && (
+            {/* Only while open, as the prompts count the work waiting for an answer. */}
+            {chat.turns.length === 0 && props.open && (
               <ChatPrompts roles={roles} onTicket={ticket !== undefined} onAsk={ask} />
             )}
             <ChatMessageList
@@ -202,6 +206,8 @@ export function ChatPanel(props: { open: boolean; onClose: () => void; onFollowL
           onSend={ask}
           onStop={chat.stop}
           inputRef={inputRef}
+          inputId={CHAT_INPUT_ID}
+          lastQuestion={chat.turns.at(-1)?.question}
           context={
             ticket && (
               <ChatTicketContext

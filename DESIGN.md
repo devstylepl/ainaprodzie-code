@@ -2,253 +2,253 @@
 name: Retrofit
 description: A support desk drawn in the course's own paper and ink, where every ticket's state, owner and clock are in plain sight.
 colors:
-  paper: "#f0eade"
-  sheet: "#fbf8f1"
-  card: "#f6f2e9"
-  tone: "#e8e0cf"
-  ink: "#1d1d1b"
-  ink-2: "#57544d"
-  hairline: "#cdc5b4"
-  press-grey: "#9b927f"
-  trouble-red: "#c4201b"
-  trouble-red-fill: "#d9281f"
-  trouble-red-wash: "#f7e4df"
-  white: "#ffffff"
-  amber-lamp: "#e0a100"
-  amber-ink: "#7a5800"
-  amber-wash: "#f7edcf"
-  amber-edge: "#a87a00"
-  green-lamp: "#2f9b57"
+  paper: '#f0eade'
+  sheet: '#fbf8f1'
+  card: '#f6f2e9'
+  tone: '#e8e0cf'
+  ink: '#1d1d1b'
+  ink-2: '#57544d'
+  hairline: '#cdc5b4'
+  press-grey: '#9b927f'
+  trouble-red: '#c4201b'
+  trouble-red-fill: '#d9281f'
+  trouble-red-wash: '#f7e4df'
+  white: '#ffffff'
+  amber-lamp: '#e0a100'
+  amber-ink: '#7a5800'
+  amber-wash: '#f7edcf'
+  amber-edge: '#a87a00'
+  green-lamp: '#2f9b57'
 typography:
   display:
     fontFamily: "'Jersey 25', 'VT323', 'Courier New', monospace"
-    fontSize: "48px"
+    fontSize: '48px'
     fontWeight: 400
     lineHeight: 0.95
-    letterSpacing: "0.01em"
+    letterSpacing: '0.01em'
   display-count:
     fontFamily: "'Jersey 25', 'VT323', 'Courier New', monospace"
-    fontSize: "44px"
+    fontSize: '44px'
     fontWeight: 400
     lineHeight: 0.9
   headline-dialog:
     fontFamily: "'Jersey 25', 'VT323', 'Courier New', monospace"
-    fontSize: "30px"
+    fontSize: '30px'
     fontWeight: 400
     lineHeight: 1
-    letterSpacing: "0.01em"
+    letterSpacing: '0.01em'
   title-panel:
     fontFamily: "'Jersey 25', 'VT323', 'Courier New', monospace"
-    fontSize: "26px"
+    fontSize: '26px'
     fontWeight: 400
     lineHeight: 1
-    letterSpacing: "0.01em"
+    letterSpacing: '0.01em'
   body:
     fontFamily: "'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif"
-    fontSize: "15px"
+    fontSize: '15px'
     fontWeight: 400
     lineHeight: 1.5
   body-reading:
     fontFamily: "'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif"
-    fontSize: "16px"
+    fontSize: '16px'
     fontWeight: 400
     lineHeight: 1.6
   body-compact:
     fontFamily: "'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif"
-    fontSize: "14px"
+    fontSize: '14px'
     fontWeight: 400
     lineHeight: 1.5
   caption:
     fontFamily: "'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif"
-    fontSize: "12px"
+    fontSize: '12px'
     fontWeight: 400
     lineHeight: 1.5
   label:
     fontFamily: "'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace"
-    fontSize: "11px"
+    fontSize: '11px'
     fontWeight: 600
-    lineHeight: "16px"
-    letterSpacing: "0.06em"
+    lineHeight: '16px'
+    letterSpacing: '0.06em'
   label-button:
     fontFamily: "'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace"
-    fontSize: "13px"
+    fontSize: '13px'
     fontWeight: 600
-    letterSpacing: "0.04em"
+    letterSpacing: '0.04em'
   label-window:
     fontFamily: "'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace"
-    fontSize: "13px"
+    fontSize: '13px'
     fontWeight: 600
-    letterSpacing: "0.02em"
+    letterSpacing: '0.02em'
   reference:
     fontFamily: "'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace"
-    fontSize: "13px"
+    fontSize: '13px'
     fontWeight: 600
-    letterSpacing: "0.02em"
+    letterSpacing: '0.02em'
   mono-meta:
     fontFamily: "'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace"
-    fontSize: "12px"
+    fontSize: '12px'
     fontWeight: 400
-    lineHeight: "18px"
+    lineHeight: '18px'
 rounded:
-  stamp: "3px"
-  control: "8px"
-  panel: "12px"
-  pill: "9999px"
+  stamp: '3px'
+  control: '8px'
+  panel: '12px'
+  pill: '9999px'
 spacing:
-  xs: "4px"
-  sm: "8px"
-  md: "12px"
-  lg: "16px"
-  xl: "20px"
-  2xl: "24px"
-  3xl: "28px"
-  4xl: "36px"
+  xs: '4px'
+  sm: '8px'
+  md: '12px'
+  lg: '16px'
+  xl: '20px'
+  2xl: '24px'
+  3xl: '28px'
+  4xl: '36px'
 components:
   button-primary:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.sheet}"
-    typography: "{typography.label-button}"
-    rounded: "{rounded.pill}"
-    padding: "0 18px"
-    height: "40px"
+    backgroundColor: '{colors.ink}'
+    textColor: '{colors.sheet}'
+    typography: '{typography.label-button}'
+    rounded: '{rounded.pill}'
+    padding: '0 18px'
+    height: '40px'
   button-outline:
-    backgroundColor: "{colors.sheet}"
-    textColor: "{colors.ink}"
-    typography: "{typography.label-button}"
-    rounded: "{rounded.pill}"
-    padding: "0 18px"
-    height: "40px"
+    backgroundColor: '{colors.sheet}'
+    textColor: '{colors.ink}'
+    typography: '{typography.label-button}'
+    rounded: '{rounded.pill}'
+    padding: '0 18px'
+    height: '40px'
   button-ghost:
-    textColor: "{colors.ink}"
-    typography: "{typography.label-button}"
-    rounded: "{rounded.pill}"
-    padding: "0 18px"
-    height: "40px"
+    textColor: '{colors.ink}'
+    typography: '{typography.label-button}'
+    rounded: '{rounded.pill}'
+    padding: '0 18px'
+    height: '40px'
   button-xs:
-    typography: "{typography.label}"
-    rounded: "{rounded.pill}"
-    padding: "0 12px"
-    height: "32px"
+    typography: '{typography.label}'
+    rounded: '{rounded.pill}'
+    padding: '0 12px'
+    height: '32px'
   input:
-    backgroundColor: "{colors.sheet}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body}"
-    rounded: "{rounded.control}"
-    height: "40px"
+    backgroundColor: '{colors.sheet}'
+    textColor: '{colors.ink}'
+    typography: '{typography.body}'
+    rounded: '{rounded.control}'
+    height: '40px'
   field-label:
-    textColor: "{colors.ink-2}"
-    typography: "{typography.label}"
+    textColor: '{colors.ink-2}'
+    typography: '{typography.label}'
   stamp-neutral:
-    backgroundColor: "{colors.sheet}"
-    textColor: "{colors.ink}"
-    typography: "{typography.label}"
-    rounded: "{rounded.stamp}"
-    padding: "0 6px"
+    backgroundColor: '{colors.sheet}'
+    textColor: '{colors.ink}'
+    typography: '{typography.label}'
+    rounded: '{rounded.stamp}'
+    padding: '0 6px'
   stamp-ink:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.sheet}"
-    typography: "{typography.label}"
-    rounded: "{rounded.stamp}"
-    padding: "0 6px"
+    backgroundColor: '{colors.ink}'
+    textColor: '{colors.sheet}'
+    typography: '{typography.label}'
+    rounded: '{rounded.stamp}'
+    padding: '0 6px'
   stamp-danger:
-    backgroundColor: "{colors.trouble-red-fill}"
-    textColor: "{colors.white}"
-    typography: "{typography.label}"
-    rounded: "{rounded.stamp}"
-    padding: "0 6px"
+    backgroundColor: '{colors.trouble-red-fill}'
+    textColor: '{colors.white}'
+    typography: '{typography.label}'
+    rounded: '{rounded.stamp}'
+    padding: '0 6px'
   lamp-red:
-    backgroundColor: "{colors.trouble-red-fill}"
-    size: "9px"
+    backgroundColor: '{colors.trouble-red-fill}'
+    size: '9px'
   lamp-amber:
-    backgroundColor: "{colors.amber-lamp}"
-    size: "9px"
+    backgroundColor: '{colors.amber-lamp}'
+    size: '9px'
   lamp-green:
-    backgroundColor: "{colors.green-lamp}"
-    size: "9px"
+    backgroundColor: '{colors.green-lamp}'
+    size: '9px'
   panel:
-    backgroundColor: "{colors.sheet}"
-    rounded: "{rounded.panel}"
-    padding: "18px 20px"
+    backgroundColor: '{colors.sheet}'
+    rounded: '{rounded.panel}'
+    padding: '18px 20px'
   window-bar:
-    backgroundColor: "{colors.card}"
-    textColor: "{colors.ink}"
-    typography: "{typography.label-window}"
-    padding: "9px 20px"
+    backgroundColor: '{colors.card}'
+    textColor: '{colors.ink}'
+    typography: '{typography.label-window}'
+    padding: '9px 20px'
   desk-cell:
-    backgroundColor: "{colors.sheet}"
-    textColor: "{colors.ink-2}"
-    typography: "{typography.display-count}"
-    padding: "14px 18px"
-    height: "76px"
+    backgroundColor: '{colors.sheet}'
+    textColor: '{colors.ink-2}'
+    typography: '{typography.display-count}'
+    padding: '14px 18px'
+    height: '76px'
   app-header:
-    backgroundColor: "{colors.paper}"
-    textColor: "{colors.ink}"
-    padding: "10px 24px"
+    backgroundColor: '{colors.paper}'
+    textColor: '{colors.ink}'
+    padding: '10px 24px'
   problem-text:
-    backgroundColor: "{colors.trouble-red-wash}"
-    textColor: "{colors.trouble-red}"
-    typography: "{typography.body-compact}"
-    rounded: "{rounded.control}"
-    padding: "10px 12px"
+    backgroundColor: '{colors.trouble-red-wash}'
+    textColor: '{colors.trouble-red}'
+    typography: '{typography.body-compact}'
+    rounded: '{rounded.control}'
+    padding: '10px 12px'
   comment-support:
-    backgroundColor: "{colors.sheet}"
-    rounded: "{rounded.control}"
-    padding: "12px 16px"
+    backgroundColor: '{colors.sheet}'
+    rounded: '{rounded.control}'
+    padding: '12px 16px'
   comment-customer:
-    backgroundColor: "{colors.card}"
-    rounded: "{rounded.control}"
-    padding: "12px 16px"
+    backgroundColor: '{colors.card}'
+    rounded: '{rounded.control}'
+    padding: '12px 16px'
   comment-internal:
-    backgroundColor: "{colors.amber-wash}"
-    textColor: "{colors.amber-ink}"
-    rounded: "{rounded.control}"
-    padding: "12px 16px"
+    backgroundColor: '{colors.amber-wash}'
+    textColor: '{colors.amber-ink}'
+    rounded: '{rounded.control}'
+    padding: '12px 16px'
   segment-pressed:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.sheet}"
-    typography: "{typography.label}"
+    backgroundColor: '{colors.ink}'
+    textColor: '{colors.sheet}'
+    typography: '{typography.label}'
   notice-inline:
-    backgroundColor: "{colors.tone}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body-compact}"
-    rounded: "{rounded.control}"
-    padding: "10px 12px"
+    backgroundColor: '{colors.tone}'
+    textColor: '{colors.ink}'
+    typography: '{typography.body-compact}'
+    rounded: '{rounded.control}'
+    padding: '10px 12px'
   notice-floating:
-    backgroundColor: "{colors.sheet}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body-compact}"
-    rounded: "{rounded.panel}"
-    padding: "12px 16px"
+    backgroundColor: '{colors.sheet}'
+    textColor: '{colors.ink}'
+    typography: '{typography.body-compact}'
+    rounded: '{rounded.panel}'
+    padding: '12px 16px'
   chat-panel:
-    backgroundColor: "{colors.sheet}"
-    width: "400px"
+    backgroundColor: '{colors.sheet}'
+    width: '400px'
   chat-bar:
-    backgroundColor: "{colors.card}"
-    textColor: "{colors.ink}"
-    typography: "{typography.title-panel}"
-    padding: "8px 8px 8px 16px"
+    backgroundColor: '{colors.card}'
+    textColor: '{colors.ink}'
+    typography: '{typography.title-panel}'
+    padding: '8px 8px 8px 16px'
   chat-question:
-    backgroundColor: "{colors.card}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body-compact}"
-    rounded: "{rounded.control}"
-    padding: "8px 12px"
+    backgroundColor: '{colors.card}'
+    textColor: '{colors.ink}'
+    typography: '{typography.body-compact}'
+    rounded: '{rounded.control}'
+    padding: '8px 12px'
   chat-answer:
-    textColor: "{colors.ink}"
-    typography: "{typography.body-compact}"
+    textColor: '{colors.ink}'
+    typography: '{typography.body-compact}'
   chat-send:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.sheet}"
-    typography: "{typography.label-button}"
-    rounded: "{rounded.pill}"
-    width: "96px"
-    height: "44px"
+    backgroundColor: '{colors.ink}'
+    textColor: '{colors.sheet}'
+    typography: '{typography.label-button}'
+    rounded: '{rounded.pill}'
+    width: '96px'
+    height: '44px'
   suggestion:
-    backgroundColor: "{colors.sheet}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body-compact}"
-    rounded: "{rounded.control}"
-    padding: "10px 14px"
+    backgroundColor: '{colors.sheet}'
+    textColor: '{colors.ink}'
+    typography: '{typography.body-compact}'
+    rounded: '{rounded.control}'
+    padding: '10px 14px'
 ---
 
 # Design System: Retrofit
@@ -264,6 +264,7 @@ The desk stays a working desk. Every ticket's state, owner and clock sit in plai
 Craft shows in states and in the press. Hover, keyboard focus, pressed, pending and invalid are always drawn, the same way everywhere; a button sits on a hard 3px shadow and slides into it when pressed, and the one card a page leads with is lifted on a 4px ink offset.
 
 **Key Characteristics:**
+
 - Paper ground, sheet panels, card bars; 1.5px ink lines on everything a reader acts on or reads as a unit, 1px hairlines and dashed hairlines inside.
 - Ink is the action colour; red only for trouble; amber and green only as lamps and the internal note's paper.
 - Three voices: Jersey 25 pixel headings and counts, IBM Plex Mono uppercase labels and stamps, IBM Plex Sans for everything people read.
@@ -276,18 +277,22 @@ Craft shows in states and in the press. Hover, keyboard focus, pressed, pending 
 Warm paper and black-brown ink, with red, amber and green kept for signals that always come with words.
 
 ### Primary
+
 - **Ink** (`fg`, also `accent.solid`, `accent.fg`, `accent.focusRing`, `border.control`): text, headings, every control's edge, every panel's line, the fill of primary buttons, the pressed half of a segmented toggle, the Critical stamp and role stamps, reference links, the keyboard focus ring and the selection highlight. 14:1 on Paper, 16:1 on a Sheet, so as an edge it is far past non-text contrast; Sheet text on an ink fill (`accent.contrast`) measures the same 16:1.
 - **Press Grey** (`accent.shadow`): the hard shadow under a filled ink button only, a warm grey that still reads on Paper where an ink shadow would merge with the ink fill; decorative.
 
 ### Secondary
+
 - **Trouble Red** (`red.fg`) with **Trouble Red Fill** (`red.solid`) and **Trouble Red Wash** (`red.subtle`): a live SLA breach (the filled SLA stamp, the breach clock in semibold red, the desk summary's breach count and the red lamp), field error text and invalid control edges, the problem banner. Red text measures 5.5:1 on a Sheet, 4.9:1 on Paper and 4.8:1 on its wash; white on the fill 4.9:1.
 
 ### Tertiary
+
 - **Amber Lamp** (`amber.solid`): the lamp for a clock running out (due within the hour) or a customer's comment waiting for support.
 - **Amber Wash** (`amber.subtle`) with **Amber Edge** (`amber.border`) and **Amber Ink** (`amber.fg`): internal notes and the composer in note mode, on a dashed amber edge (3.3:1 against the wash), the note's author line in Amber Ink (5.6:1 on the wash).
 - **Green Lamp** (`green.solid`): the lamp for a ticket whose first response still has time left; the third square of the brand mark.
 
 ### Neutral
+
 - **Paper** (`bg`): the page behind everything, and the header bar.
 - **Sheet** (`bg.panel`): panels, the queue window's body, table rows, inputs, dialogs, menus, support staff's comments, unpressed toggle halves.
 - **Card** (`bg.subtle`): window bars, the queue's filter area and pager footer, a customer's comments, hover on rows, outline buttons and links.
@@ -296,6 +301,7 @@ Warm paper and black-brown ink, with red, amber and green kept for signals that 
 - **Hairline** (`border`): dividers that only group, never a control's edge: dashed row rules in the table and facts list, the composer's dashed top rule, the desk summary's cell dividers, a customer's comment edge, an unlit lamp's outline.
 
 ### Named Rules
+
 **The Ink Acts Rule.** Ink fills the action and draws the focus. A filled ink button is the form's or panel's one action, a reference link is ink, the focus ring is a 2px ink ring. No other hue ever marks "act here"; a second action takes the outline face.
 
 **The Red Means Trouble Rule.** Red marks a live SLA breach (one a person can still act on) or a failure, and never an action: no button is red. Closing a ticket is irreversible but is the ordinary end of a resolved ticket, so it is an ink action, and the Ink sentence in its dialog carries the weight. The SLA stamp and a live breach's clock are red; a breach already answered or closed reads in Ink 2 words. An internal note is not trouble: it is set apart by amber paper and a dashed edge, never by red.
@@ -311,6 +317,7 @@ Warm paper and black-brown ink, with red, amber and green kept for signals that 
 **Character:** the course's three voices: a pixel display face that says "this is the log", a technical mono that labels and stamps, and a calm humanist sans for whatever a person wrote or reads.
 
 ### Hierarchy
+
 - **Display** (Jersey 400, 48px from `md`, 36px on phones, 0.95, uppercase, balanced, at most 26ch): the page's one `h1` in `PageHeader`: "Tickets", or a ticket's title of up to 40 characters. The login card's "Retrofit" is the same 48px.
 - **Display, medium and long** (Jersey 400, 0.95, uppercase, balanced): the same `h1` for a title of 41 to 90 characters (36px from `md`, 30px on phones, at most 44ch) and of 91 to 200 (26px, at most 56ch), sizes the scale already has. See The Long Title Rule.
 - **Reference line** (Plex Mono 600, 13px, 1.5, 0.02em, Ink 2, no case change): a ticket's reference on a line of its own above its title, inside the `h1`; a visually hidden "·" after it keeps the heading's name "RET-1001 · title". A headline empty state's h1 is 32px; the not-found mark is a 96px Jersey "404" in Ink.
@@ -321,22 +328,23 @@ Warm paper and black-brown ink, with red, amber and green kept for signals that 
 - **Body reading** (Plex Sans 400, 16px, 1.6, at most 68ch): the ticket's description.
 - **Body compact** (Plex Sans 400, 14px): tables, history, notices, the problem banner, the header's user name.
 - **Caption** (Plex Sans 400, 12px): field error lines, state notes ("Changed"), hints, the signed-in email.
-- **Label** (Plex Mono 600, 11px, 16px line, 0.06em, uppercase): field labels, definition terms, table headers (0.07em), stamps, comment author lines, the description's "Description · author" line, the composer's shortcut hint, the window bar's trailing fact (0.08em). The floor: nothing is set smaller.
+- **Label** (Plex Mono 600, 11px, 16px line, 0.06em, uppercase): field labels, definition terms, table headers (0.07em), stamps, comment author lines, the description's "Description · author" line, the composer's shortcut hint, the window bar's trailing fact (0.08em), the knowledge base's result count and "On this page", the chat's "Sources" and "Also found" (regular weight), and the chat's "Waiting for your answer" and "Or ask". The floor: nothing is set smaller.
 - **Label, button** (Plex Mono 600, uppercase, 0.04em): every button, from the recipe: 13px at `md`, 12px at `sm`, 11px at `xs`; segmented halves 12px (11px on phones).
 - **Label, window** (Plex Mono 600, 13px, 0.02em, sentence case): the name in a window bar.
 - **Reference** (Plex Mono 600, 13px, 0.02em, 1.5px ink underline 4px below): a reference number as a link, in the queue and among linked tickets.
 - **Mono meta** (Plex Mono 400, 12px): times in the history, the pager's range (600), the service line under every page.
 
 ### Named Rules
+
 **The Three Voices Rule.** Jersey 25 is for page, panel and dialog headings and the desk counts only; Plex Mono uppercase is for labels, stamps, buttons, reference numbers, table headers and times in history; Plex Sans is for everything people read. A sentence is never set in Jersey or in mono capitals.
 
 **The Long Title Rule.** A ticket's title is a name set as the page's heading, so it takes the display voice (the one text people wrote that is set in Jersey), but a title may run to 200 characters and a sentence-length name must not push the page below the first screen. The `h1` therefore leads with the reference on its own mono line and sets the title by its length, never clamped or cut, so its full text stays the heading's name: up to 40 characters in Display, up to 90 in 36px (30px on phones), longer in 26px on a wider measure. The steps count the title alone, not the reference, on every page that uses `PageHeader`; the other pages' titles are short and stay in Display. At 1440×900 and 1280×800 the description starts in the first screen for any title up to 200 characters, and on a 390px phone it starts within the first screen too.
 
-**Known drift.** Font sizes outside the button recipe are literal pixel values at call sites, and the mono label (11px, 600, 0.06em, uppercase) is restated in each primitive that uses it (`FieldLabel`, `Chip`, the table header, definition terms, comment author lines, the chat answer's table header and the question's "on RET-1042" link) rather than one text style in `theme.ts`.
+**Known drift.** Font sizes outside the button recipe are literal pixel values at call sites, and the mono label (11px, 600, 0.06em, uppercase) is restated in each primitive that uses it (`FieldLabel`, `Chip`, the table header, definition terms, comment author lines, the chat answer's table header, the question's "on RET-1042" link, the knowledge base's result count and outline label, the chat's source group labels and its example questions' group labels) rather than one text style in `theme.ts`.
 
 ## Layout
 
-The signed-in shell fills the viewport height (`100dvh`): a full-width header on Paper with a 1.5px ink rule beneath it (10px vertical, 16px horizontal on phones and 24px from `sm` up) over a row of the main column and the chat panel. The main column scrolls on its own, so the header and the open chat keep their place while the page moves; it is positioned, so content placed absolutely inside it scrolls with it rather than stretching the page. Inside it sits a centred content column (max 1200px, wide enough for the queue's columns at 1440; 16px side gutters and 20px vertical padding on phones, 24px and 28px from `sm` up). From `lg` (1024px) an open chat panel takes a fixed 400px on the trailing edge and the content column re-centres in what is left; below `lg` the panel covers the whole area under the header. The header holds the wordmark (three lamps, red, amber, green, as the brand mark, then "Retrofit" in Jersey, flexing to fill and never cut), for support staff an outline Settings link (`sm`, `xs` on a phone, latched like the Chat toggle on `/settings`), the Chat toggle, the EN/PL switch, the user's name with ink role stamps, email and affiliation, and an outline Sign out (`sm`). The bar wraps: where its controls do not fit beside the whole wordmark they move to a row under it (on a phone, and on a tablet where the signed-in block is wide: support staff, with the Settings link, get two rows between 640px and about 870px), rather than cutting the name. On a phone the buttons drop to `xs` and the wordmark to the name alone. On a phone who is signed in drops to its own line under the bar (name and role stamps on the leading edge, affiliation on the trailing edge, no email). The wordmark links home. Under every page sits one quiet 12px mono Ink 2 line naming the service and API version (`ServiceFooter`), 20px below the last panel; the home page holds the page header, support staff's desk summary and the queue window.
+The signed-in shell fills the viewport height (`100dvh`): a full-width header on Paper with a 1.5px ink rule beneath it (10px vertical, 16px horizontal on phones and 24px from `sm` up) over a row of the main column and the chat panel. The main column scrolls on its own, so the header and the open chat keep their place while the page moves; it is positioned, so content placed absolutely inside it scrolls with it rather than stretching the page. Inside it sits a centred content column (max 1200px, wide enough for the queue's columns at 1440; 16px side gutters and 20px vertical padding on phones, 24px and 28px from `sm` up). From `lg` (1024px) an open chat panel takes a fixed 400px on the trailing edge and the content column re-centres in what is left; below `lg` the panel covers the whole area under the header. The header holds the wordmark (three lamps, red, amber, green, as the brand mark, then "Retrofit" in Jersey), which never shrinks, and the navigation tabs on the leading edge; the Chat toggle (`sm`, `xs` on a phone) and, from `xl` (1280px) up, support staff's Settings link, the language switch, who is signed in (name and ink role stamps, email, affiliation, one line each in a 240px slot, every line truncating) and Sign out on the trailing edge. Below `xl` the last four fold into the account menu, as the wordmark and the mono buttons leave them no room at 1024px, an outline button named after the user (truncating, with a caret) that opens a popover holding them (see Components). Below `md` the tabs take a row of their own under the bar, after it in the DOM as on screen, and share its width; the header's bottom padding there is 4px, so the row stands on its edge. The wordmark links home. The breakpoints are read on the first render, so a wide window never paints the narrow header first. Under every page sits one quiet 12px mono Ink 2 line naming the service and API version (`ServiceFooter`), 20px below the last panel; the home page holds the page header, support staff's desk summary and the queue window.
 
 Pages stack panels with 20px between them; a panel's padding is 16px horizontally on phones and 20px from `sm`. The ticket page opens with an action row above the h1 (24px below it): All tickets on the leading edge, and on the trailing edge Assign to me then Close ticket. The h1 under it leads with the ticket's reference on its own mono line, then the title (see The Long Title Rule). It then splits into a main column and a 300px details column once the page itself is 720px wide, so the main column keeps about 400px, and becomes one column below that. Like the ticket table's switch, it is a container query on the page's width, because the docked chat narrows the page without changing the window: at 1024px with the chat open the ticket reads in one column. Its source order is the reading order on a phone and for the keyboard: the description, a resolved or closed ticket's resolution and the conversation with its composer, then the details (an `aside` landmark named by its "Details" heading, holding support's editor), then linked tickets and history: with the details column beside it the details sit in that column beside the conversation, under the header's refusal alert when there is one, and the links and history continue the main column without a gap. Facts render as a definition list in the course's waybill style: the term column takes the longest term's width up to 140px (so "Response deadline" and "Pierwsza odpowiedź" hold one line and a date beside them does too), 14px column gap, each term and value on 8px of padding over a dashed Hairline, the last row open. Support staff's facts include the response deadline and the waiting time; a customer's leave the wait to the status line, in their words.
 
@@ -347,7 +355,8 @@ The login screen is a single 380px Sheet card, centred across and hung from a fi
 Spacing runs on 4px steps (4, 8, 12, 16, 20, 24, 28, 36); half-steps (6, 10, 14, 18) appear only inside components as control and card padding.
 
 ### Named Rules
-**The Nothing Moves Rule.** A change of state never moves a control the reader did not touch: every state of a control draws the same geometry, state-dependent table columns have fixed widths, and clusters whose width varies reserve a fixed slot (`.maister/docs/standards/frontend/css.md`), and `html` keeps a stable scrollbar gutter, so a page too short to scroll sits where a long one does. A page-level notice (offline) never pushes the page down: it sticks to the viewport's bottom edge and sits after the page in the flow, so the end of the page scrolls clear of it instead of hiding under it. A button's press slides the button itself into its shadow and nothing around it. A page that stands alone (the login screen) anchors its card to the top instead of centring it, since a centred card moves everything above an error when the error adds a line; an error line unfolds under its field, so only what follows it moves.
+
+**The Nothing Moves Rule.** A change of state never moves a control the reader did not touch: every state of a control draws the same geometry, state-dependent table columns have fixed widths, and clusters whose width varies reserve a fixed slot (`.maister/docs/standards/frontend/css.md`), and whatever scrolls keeps a stable scrollbar gutter, so a page too short to scroll sits where a long one does: the shell's main column, or `html` on the pages outside the shell (sign in), since the shell never scrolls the document. A page-level notice (offline) never pushes the page down: it sticks to the viewport's bottom edge and sits after the page in the flow, so the end of the page scrolls clear of it instead of hiding under it. A button's press slides the button itself into its shadow and nothing around it. A page that stands alone (the login screen) anchors its card to the top instead of centring it, since a centred card moves everything above an error when the error adds a line; an error line unfolds under its field, so only what follows it moves.
 
 **The One Row Height Rule.** Every control in a form row is 40px tall with the same label row above it: inputs, native selects, the multi-select and the combobox share one `CONTROL_STYLE`.
 
@@ -358,11 +367,13 @@ Spacing runs on 4px steps (4, 8, 12, 16, 20, 24, 28, 36); half-steps (6, 10, 14,
 Depth is printed, not lit: hard ink offsets with no blur, as on the course page. Plain panels, table rows and the queue window lie flat on Paper, separated by their 1.5px ink line and the step from Paper to Sheet; inside them depth is tonal (a Card window bar over a Sheet body, a Card customer comment beside a Sheet support comment, amber paper for a note). The chat panel is docked, not floating: beside the page it is divided off by a 1.5px ink line on its leading edge, and where it covers the page below `lg` it fills the whole area, so it takes no shadow either.
 
 ### Shadow Vocabulary
-- **Raised** (`shadows.raised`: `box-shadow: 4px 4px 0 #1d1d1b`): the one card a page leads with (the ticket's description window), the chat's proposed action card while it waits for a decision, the login card, dialogs, the multi-select and combobox menus, the offline notice, and the skip link while it is focused.
+
+- **Raised** (`shadows.raised`: `box-shadow: 4px 4px 0 #1d1d1b`): the one card a page leads with (the ticket's description window), the chat's proposed action card while it waits for a decision, the login card, dialogs, the multi-select and combobox menus, the account menu, the article's pinned bar, the offline notice, and the skip link while it is focused.
 - **Button** (`box-shadow: 3px 3px 0` in the palette's shadow colour): every solid and outline button; ink under an outline button, Press Grey under the ink fill. Pressed, the button moves 3px right and down and the shadow goes (80ms ease-out, no transition under reduced motion), so it lands where its shadow was. Ghost buttons have neither shadow nor press.
 
 ### Named Rules
-**The Hard Shadows Lift Rule.** A shadow is a hard ink offset and it means "lifted off the paper": 4px for the raised card, a proposed action awaiting its decision, dialogs, menus, the offline notice and the skip link; 3px under a button, which the press slides into. Plain panels, rows and the queue window never take one, and no shadow is ever blurred.
+
+**The Hard Shadows Lift Rule.** A shadow is a hard ink offset and it means "lifted off the paper": 4px for the raised card, a proposed action awaiting its decision, dialogs, menus, the article's pinned bar, the offline notice and the skip link; 3px under a button, which the press slides into. Plain panels, rows and the queue window never take one, and no shadow is ever blurred.
 
 ## Shapes
 
@@ -373,25 +384,30 @@ Three radii and a pill: stamps at 3px (`radii.stamp`), controls (inputs, comment
 Paper forms with an ink line, whose craft shows in states and in the press.
 
 ### Buttons
+
 - **Shape and type:** a pill on a 1.5px line, mono 600 uppercase at 0.04em, all from the `button` recipe in `theme.ts`: call sites set only `variant`, `size` and `colorPalette`. Sizes: `md` 40px (18px padding, 13px), `sm` 36px (14px, 12px; Sign out, the pager, Reply), `xs` 32px (12px, 11px; Edit, Link a ticket, Undo, Try again, Answer instead, filter chips).
 - **Primary:** Ink fill and edge, Sheet label, Press Grey shadow (`colorPalette="accent"`): the submit of a form (sign in, search, send, add note, create ticket), a panel's single primary action (New ticket, Reload), and the confirm of a close, in the close dialog and on the chat's close card, each below the same "Closing is final. After that, only support staff can add comments to the ticket." (in Ink in the dialog, not Ink 2): that sentence, not a colour, carries the one consequence that cannot be undone. An editor's Save changes (the details editor, title and description) fills with ink only once there is a change to save (`ReadyButton`): until then it draws the outline face, disabled, so a Save with nothing to save never reads as the page's action; both faces have the same line and shadow, so the switch moves nothing.
 - **Outline:** Sheet fill, ink edge, label and shadow: navigation and secondary actions (All tickets, Assign to me, Close ticket, Sign out, Back home, Reload ticket after a conflict, the pager, the customer's Reply in the status line (`sm`), Link a ticket and Undo (`xs`), Link, Answer instead (`xs`) in the close dialog).
-- **Suggestion (`SuggestionButton`):** a question or query sent with one tap is a sentence, so it keeps the outline face (Sheet, ink edge, 3px shadow and the press) but reads in Plex Sans 14px, start-aligned and wrapping in an 8px-radius box, full width, at least 44px tall with 10px × 14px padding: the chat's example questions.
+- **Suggestion (`SuggestionButton`):** a question or query sent with one tap is a sentence, so it keeps the outline face (Sheet, ink edge, 3px shadow and the press) but reads in Plex Sans 14px, start-aligned and wrapping in an 8px-radius box, full width, at least 44px tall with 10px × 14px padding: the chat's example questions and the knowledge base's example queries.
 - **Ghost:** no edge and no shadow, ink mono label, Card on hover: Discard in the details editor, Cancel in the description editor and the link form, Clear filters, row-level Remove, Clear all.
 - **States:** hover takes the fill to 88% (solid) or Card (outline, ghost); focus-visible draws a 2px ink ring; a pending action disables the button and keeps its label and width. On the chat's proposed action card the decision being sent also shows a spinner in its button (see Chat Panel).
 
 ### Stamps (`Chip`)
+
 - **Style:** mono 600 11px capitals at 0.06em on a 16px line, a 1.5px line, 6px horizontal padding, 3px radius, never wrapping; 19px tall in all, so a stamp fits inside a line of 14px text and a table row with one is as tall as one without. Each tone carries its own fill onto any surface.
 - **Wrapping:** a stamp never wraps, except where it must fit a lane narrower than its words (`wrap`, centred): the Data-flow window's stamp under the Phoenix edge.
 - **Neutral:** Sheet fill, ink line and text: status, Support staff author, related-ticket status, Internal note.
 - **Ink:** filled ink with Sheet text: role stamps in the header, and the Critical priority stamp, so the one priority that cannot wait is marked by ink, not red.
 - **Danger:** Trouble Red Fill with white text: the live SLA breach only.
+- **Dashed:** Amber Wash under a dashed Amber Edge with Amber Ink text, drawn as an internal note is, for knowledge only support staff may read (`dashed`).
 - Status stamps are all neutral: status is read from the word, not a colour.
 
 ### Lamps (signature)
+
 A square signal light (9px, 10px in a window bar and on the login card, 8px in the header mark) on a 1.5px edge of its own colour; off is an empty Hairline square. Hidden from assistive technology, always beside words (see The Lamps Say Who Owes Rule). Lamps appear in the queue's Response column before each support clock (the live breach takes the SLA stamp instead) and before "Customer wrote …", in the status line likewise, beside each desk count (lit above zero: red for breaches, amber for due within the hour and for unanswered customer comments, off for unassigned), in window bars, and as the brand mark.
 
 ### Cards / Containers
+
 - **Panel:** Sheet, 1.5px ink line, 12px radius, 18px vertical and 16px (phone) or 20px horizontal padding, 20px below. Its head is a 26px Jersey uppercase `h2` with an optional trailing action and an optional second line under the title in the Label style (Ink 2), 14px above the content; a title that wraps is balanced.
 - **Window (`WindowPanel`, signature):** the course's log card: a panel with no padding of its own under a Card bar (9px × 16/20px, 1.5px ink rule under it) holding three lamps on the leading edge, the name in mono 13px, and an optional fact on the trailing edge in mono 11px Ink 2 capitals. It lights at most one lamp, the one that says who owes a first response; without one the three stay dark. `raised` gives it the 4px shadow, for the one card a page leads with. A window whose name is a sentence (the Data-flow window's) makes it the section's `h2` and lets it wrap instead of truncating; the other windows' names are references and truncate.
 - **Description:** the ticket page's lead card, a raised window named "RET-1036 · Acme Corp" (reference and organization), lighting the ticket's clock lamp for support staff and none for a customer. Inside, a mono label line ("Description · Una User", the h2 and the author, with Edit on its trailing edge), then the description in Body reading.
@@ -404,6 +420,7 @@ A square signal light (9px, 10px in a window bar and on the login card, 8px in t
 - **Shadow Strategy:** see Elevation & Depth: only the description window, the login card, dialogs, menus and floating notices are raised.
 
 ### Inputs / Fields
+
 - **Style:** Sheet, 1.5px ink edge, 8px radius, 15px Plex Sans text, 40px tall; the textarea grows downward only, from 120px (76px in the comment composer). Label above in mono 11px Ink 2 capitals (`FieldLabel`), 6px gap. Menus of the multi-select and combobox are Sheet with an ink line, 8px radius and the raised shadow.
 - **Focus:** an ink ring.
 - **State note:** a word about the field's state (`FormField`'s `note`, such as "Changed") sits on the trailing edge of the label row in 12px Ink 2, joins the field's description, and never changes the row's height.
@@ -412,39 +429,47 @@ A square signal light (9px, 10px in a window bar and on the login card, 8px in t
 - **Try again:** a failed load (the ticket list, a ticket, the service panel, the filter options) adds Try again on the banner's trailing edge: an `xs` outline button on a Sheet, beside the alert rather than inside it so the alert stays plain text. It wraps under the sentence when the line is short, and while the retry runs it is disabled with its label and width kept. In the queue window the banner sits in the window's body with its padding.
 
 ### Notices
+
 Information that is not a failure, in Ink on neutral surfaces, never in red.
+
 - **Inline notice:** Tone fill, Ink 14px text, 8px radius, 10px × 12px padding, inside the panel it concerns. The login card's "Your session has ended" line sits here, above the form, until the reader signs in again (the closed-ticket notice under a conversation is its Ink 2 sibling, whose "create a new ticket" is an ink semibold underlined link to the new-ticket form, the customer's one way on).
 - **Offline notice:** a floating card, Sheet with a 1.5px ink line, 12px radius, the raised shadow, 12px × 16px padding, 14px: a semibold Ink title ("You are offline.") over an Ink 2 sentence saying what still works. From `sm` up it holds the bottom-left corner (16px in, at most 420px wide); on a phone it spans the width inside 12px gutters. It lives in an always-mounted live region, so going offline and back is announced.
 
 ### Navigation
-- **Header:** the full-width Paper bar over its ink rule is the only navigation chrome. Page-level movement is by buttons (All tickets, New ticket) and reference links (mono, ink, underlined).
+
+- **Header:** the full-width Paper bar over its ink rule is the only navigation chrome. Its tabs name the app's two sections, Tickets (the list, a ticket, a new ticket) and Knowledge base: ghost 14px semibold, Ink 2, the current one in Ink over a 2px Ink bar that stands on the header's bottom edge, 16px in from the tab's sides (`aria-current="page"`). The tabs reach through the header's padding to that edge, so the bar lands on it whatever height the header takes; the current tab is told by that structure, never by a fill, which washes out on a projector. Within a section, movement is by buttons (All tickets, New ticket) and reference links (mono, ink, underlined).
 - **Skip link:** the first Tab stop of every signed-in page, hidden until focused: "Skip to main content" as a floating card (Sheet, ink line, 8px radius, the raised shadow, Ink 14px semibold) 24px in from the top-left corner. It moves the focus to `main` (no ring, as the h1 on arrival) without changing the URL, so the next Tab reaches the page's first control past the header.
-- **Settings link:** support staff only, an outline `sm` button in the header (`xs` on a phone) before the Chat toggle, to `/settings`. On that page it stays latched as the Chat toggle does when open, with `aria-current="page"`. A customer sees no link, `/settings` is the not-found page for them, and the API answers 403.
-- **Chat toggle:** an outline `sm` button in the header (`xs` on a phone), before the language switch. Open, it stays pressed into its shadow, a switch latched on: moved 3px right and down with no shadow, on a Tone fill, and `aria-expanded`; it controls the panel (`aria-controls`), and closing the panel returns focus to it.
+- **Settings link:** support staff only, to `/settings`: from `xl` an outline `sm` button in the header after the Chat toggle, latched on that page as the Chat toggle is when open; below `xl` a full-width link in the account menu, which following it closes. Both carry `aria-current="page"` on `/settings`. A customer sees no link, `/settings` is the not-found page for them, and the API answers 403.
+- **Account menu:** below `xl`, an outline button (`sm`, `xs` on a phone like the chat toggle beside it) with the user's name and an Ink 2 caret (named "Account: {name}") opens a popover under its trailing edge: Sheet, a 1.5px ink line, 8px radius, the raised shadow, 16px padding. It holds who is signed in (as in the header, aligned to the leading edge), then under a Hairline the language switch beside its label, for support staff under another a full-width outline `sm` Settings link, then under another a full-width outline `sm` Sign out. Escape and a click outside close it and return the focus to the button. Who is signed in reads as one sentence: "Signed in as Sam Support, Support staff", a visually hidden prefix and comma around the visible name. A sign-out that fails says why in a problem text under Sign out (under the bar from `xl` up), and the button is enabled again.
+- **Chat toggle:** an outline `sm` button in the header (`xs` on a phone), first on its trailing edge. Open, it stays pressed into its shadow, a switch latched on: moved 3px right and down with no shadow, on a Tone fill, and `aria-expanded`; it controls the panel (`aria-controls`); closing the panel returns focus to it. Ctrl+K (⌘K on a Mac, where Ctrl+K deletes to the end of a line) works anywhere, in a field too: it opens the chat with focus in the question box, brings the focus back to the box from the page, and from the box closes the chat like Escape. The toggle names it in `aria-keyshortcuts` and, from `lg` where the header has room, shows it after its label as a 12px regular Ink 2 `kbd` ("Chat Ctrl K", "Chat ⌘K"), hidden from screen readers.
 - **Arriving on a page:** every page names the tab after its headline ("RET-1036 · Board view blank for all users – Retrofit", "Tickets – Retrofit"; sign in and not found too), and arriving from another page moves the focus to the h1 (`tabIndex={-1}`, no ring; on a not-found page the empty state's title is that h1), unless the page has placed it itself (a field's `autoFocus`). Not on the document's first page, and not when only the query string changes, so filters, paging and sort keep the reader where they are.
 - **Pager:** a page change brings the table's top back into view, 12px clear of the edge, and keeps the focus on the pager (on the first or last page, on the button still enabled).
-- **Segmented toggle:** the EN/PL language switch, the list's views, the composer's Public comment / Internal note switch and the Settings page's toggles (all but the first through `SegmentedToggle`): a 1.5px ink outline at 8px radius over square halves (drawn over them, so each half is the control's full height), named as a group; halves are mono capitals in Ink 2 on a Sheet, and the pressed half is filled with ink, its label in Sheet, exposing `aria-pressed` (its focus ring turns Sheet, inset). Beside 40px fields it is 40px tall, 44px on touch. On a phone the halves share the full width, a long label wraps inside its half and a count sits under its label, centred (about 80px a half at 320, where "Przypisane do mnie" takes two lines and the count a third); from `sm` the halves sit in one row of their own width, the count after the label. The language switch is a smaller sibling (mono 12px, 10px × 5px halves). Disabled (`disabled`), every half is inoperable by mouse and keyboard and drawn dimmed at the same geometry, the pressed half still pressed, so the stored choice stays readable; the Settings page's grouping switch uses it. `equal` gives the halves of a row the width of the widest, for a pair of words such as On and Off (the Settings page's switches, whose halves are 51px each in English and 97px in Polish, "Włączone" and "Wyłączone" written out).
+- **Segmented toggle:** the EN/PL language switch, the list's views, the composer's Public comment / Internal note switch and the Settings page's toggles (all but the first through `SegmentedToggle`): a 1.5px ink outline at 8px radius over square halves (drawn over them, so each half is the control's full height), named as a group; halves are mono capitals in Ink 2 on a Sheet, and the pressed half is filled with ink, its label in Sheet, exposing `aria-pressed` (its focus ring turns Sheet, inset). Beside 40px fields it is 40px tall, 44px on touch. On a phone the halves share the full width, a long label wraps inside its half and a count sits under its label, centred (about 80px a half at 320, where "Przypisane do mnie" takes two lines and the count a third); from `sm` the halves sit in one row of their own width, the count after the label. The language switch is a smaller sibling (mono 12px, 12px side padding), 36px tall beside the header's `sm` buttons. Disabled (`disabled`), every half is inoperable by mouse and keyboard and drawn dimmed at the same geometry, the pressed half still pressed, so the stored choice stays readable; the Settings page's grouping switch uses it. `equal` gives the halves of a row the width of the widest, for a pair of words such as On and Off (the Settings page's switches, whose halves are 51px each in English and 97px in Polish, "Włączone" and "Wyłączone" written out).
 - **Views:** presets of the filters (support: All tickets, Assigned to me, My team; customer: All tickets, Needs my answer, Raised by me). A view reads as pressed only while the filters are exactly its own; any other combination presses none. Every view shows its count after the label (under it on a phone) in Ink 2, in a slot each half reserves (never broken across lines), so a count arriving or changing moves nothing; the half is named in one string, "All tickets, 50 tickets". Both roles have three views. What needs support staff now (live breaches, deadlines due within the hour, unanswered customer comments, open tickets without an assignee) is not a view but the desk summary's counts, each a link to the list narrowed to it, and the breach count is the one way in to the breaches. The Filters grid's SLA field still narrows to every SLA breach in the glossary's sense, settled ones included, so that list can be longer than the desk's live count. The customer's Needs my answer count is their work to do, so above zero it reads in semibold Ink; support staff's view counts stay muted, the desk summary carrying what needs them. Support staff's counts come from `GET /api/tickets/counts`, a customer's (over their organization) from `GET /api/tickets/customer-counts`. A customer's list still opens on All tickets: the count on Needs my answer says how many wait for them, and an empty URL keeps meaning all tickets, so neither All tickets nor the ticket page's All tickets link bounces elsewhere and the list never swaps under the reader when the counts arrive.
 
 ### Settings page
-`Panel`s of 640px at most, one per setting, under the page header ("Settings", with a one-line subtitle that covers whether the chat may change tickets, the model, what it does when the provider fails, whether the model reasons and privacy as well as traces). "Chat actions" comes first, on its own, since in an incident it is the panel support staff come for: it stops every change the chat makes (chat ADR 0022). Its `SegmentedToggle` offers Allowed and Stopped (equal halves, Allowed first), so the pressed half reads as the actions' state, and under it the sentence of the pressed half, stacked with the other as the switches' sentences are (below); Stopped's sentence is an inline notice like the one under "Mask personal data in the app" Off, saying that the chat reads tickets and answers and changes nothing. It saves as the switches do, and a failed save names the state it is still in ("Not saved: \"Chat actions\" is still stopped."). It changes no hop of the Data-flow window. "Model" follows it, on its own, since it matters most of the rest, "Fallback model" follows that, since it says which model answers when that one's provider fails, and "Reasoning" follows that, since it too says how every question is asked; then two groups, each named by a mono label in the Label style (Ink 2). The Model panel holds a `SegmentedToggle` of the LiteLLM aliases in the order the server lists them (halves of their own width, not `equal`), the stored one pressed; a stored alias no longer configured is still offered, after the others. Until the aliases arrive the toggle's height is held, so nothing below moves. Under it one sentence says the alias is what every chat question goes to and that `litellm/config.yaml` maps it to a provider model. It saves as the switches do (below); the live region says "Saved: Model. Chat questions now go to chat-anthropic.", and a failed save names the alias it is still on. The Fallback model panel holds a `SegmentedToggle` of three choices, Off, After a retry and At once (halves of their own width; on a phone they share the full width and "Po ponowieniu" wraps inside its half), and under it the sentence of the pressed one, stacked with the other two as the switches' sentences are; it saves as they do, the live region reads the new sentence, and a failed save names the choice it is still on ("Not saved: \"Fallback model\" is still set to at once."). A stored choice this bundle does not know leaves no half pressed and no sentence shown. The Reasoning panel is built the same way from three choices, Off, Medium and High (chat ADR 0020): halves of their own width that share the full width on a phone, the sentence of the pressed one stacked with the other two, the sentence under High saying that the answer takes longer and costs more tokens, a save announced by the new sentence, a failed save naming the choice it is still on ("Not saved: \"Reasoning\" is still set to medium."), and an unknown stored choice leaving no half pressed. It changes no hop of the Data-flow window. A models list that fails to load shows its own problem with a retry inside the Model panel, under the stored alias alone, and the switches keep working. "Personal data" holds "Mask personal data in the app": the title says the outcome, and a second line under it in the Label style names the mechanism ("Presidio"). "Tracing in Phoenix" holds "App traces to Phoenix", "Group LiteLLM calls per chat message" and "App LLM traces to Phoenix". While app traces are On the grouping switch is disabled with its stored half still pressed, and its sentence says why (app traces already group each question into one trace) in place of the On or Off sentence; with app traces Off it works as before. The app LLM traces switch is the reverse: disabled while app traces are Off, with a sentence saying the app sends no spans then. Each panel holds a `SegmentedToggle` with On and Off (equal halves; they share the full width on a phone), and under it the sentence for the pressed half. Every sentence a switch can show is in the page, stacked in one grid cell with the shown one visible and the others `visibility: hidden` and `aria-hidden`, so the box is as tall as the longest in every language and width and switching moves nothing below (`text-wrap: pretty` keeps a lone word off the last line). While "Mask personal data in the app" is Off its sentence is an inline notice (Tone fill, Ink 14px, 8px radius, 10px × 12px padding, never red: Red Means Trouble) saying in plain words that names reach the model provider and Phoenix as written; On, the same cell shows the plain sentence. Pressing a half saves at once, with no Save button and no optimistic change: the pressed half follows the stored value. Each panel is a `section` named by its title, and its toggle group is described by the sentence it shows (`aria-describedby`), so the grouping switch's reason is read with it. Saving is said in the panel of the switch pressed: its group is `aria-busy`, and a reserved 16px line under the sentence reads "Saving…" in Ink 2, then "Saved" in Ink for five seconds (nothing moves; a press while a save runs is ignored, never disabled, so the focus stays on the half), while one visually hidden `role="status"` for the page announces the saved switch's name and its new sentence once. A failed save keeps the old half pressed and shows the problem inside the panel of the switch that failed, under the sentence, in red (Red Means Trouble) with `role="alert"`, naming the switch and the state it is still in ("Not saved: \"App traces to Phoenix\" is still off.") before the cause; it unfolds downward from the touched control, so only what follows it moves. A settings request that never loaded shows the problem banner with a retry in place of the panels. From a content column of 1020px (a container query on the page's own width, so the docked chat narrows it without changing the window: 1440 and 1280 without the chat) the panels keep their 640px on the leading side and the Data-flow window takes the rest and runs the panels' full height: the top of its card (the bar, the graph and the "In Phoenix" fact) sticks to the top of the scrolling main column until the panels end, and the hop rows scroll beneath it, so the picture and the fact the grouping switch changes stay in view while any switch is pressed (the whole window, 937px, outgrows the main column at 1440×900, and the panels, 1283px, outgrow the window; the top part is about 470px in English and 490px in Polish); narrower (1024 with the chat open, a tablet, a phone) it follows the panels in one column, at the panels' width at most. Source order is reading order: the switches, then what they do.
+
+`Panel`s of 640px at most, one per setting, under the page header ("Settings", with a one-line subtitle that covers whether the chat may change tickets, the model, what it does when the provider fails, whether the model reasons and privacy as well as traces). "Chat actions" comes first, on its own, since in an incident it is the panel support staff come for: it stops every change the chat makes (chat ADR 0022). Its `SegmentedToggle` offers Allowed and Stopped (equal halves, Allowed first), so the pressed half reads as the actions' state, and under it the sentence of the pressed half, stacked with the other as the switches' sentences are (below); Stopped's sentence is an inline notice like the one under "Mask personal data in the app" Off, saying that the chat reads tickets and answers and changes nothing. It saves as the switches do, and a failed save names the state it is still in ("Not saved: \"Chat actions\" is still stopped."). It changes no hop of the Data-flow window. "Model" follows it, on its own, since it matters most of the rest, "Fallback model" follows that, since it says which model answers when that one's provider fails, and "Reasoning" follows that, since it too says how every question is asked; then two groups, each named by a mono label in the Label style (Ink 2). The Model panel holds a `SegmentedToggle` of the LiteLLM aliases in the order the server lists them (halves of their own width, not `equal`), the stored one pressed; a stored alias no longer configured is still offered, after the others. Until the aliases arrive the toggle's height is held, so nothing below moves. Under it one sentence says the alias is what every chat question goes to and that `litellm/config.yaml` maps it to a provider model. It saves as the switches do (below); the live region says "Saved: Model. Chat questions now go to chat-anthropic.", and a failed save names the alias it is still on. The Fallback model panel holds a `SegmentedToggle` of three choices, Off, After a retry and At once (halves of their own width; on a phone they share the full width and "Po ponowieniu" wraps inside its half), and under it the sentence of the pressed one, stacked with the other two as the switches' sentences are; it saves as they do, the live region reads the new sentence, and a failed save names the choice it is still on ("Not saved: \"Fallback model\" is still set to at once."). A stored choice this bundle does not know leaves no half pressed and no sentence shown. The Reasoning panel is built the same way from three choices, Off, Medium and High (chat ADR 0020): halves of their own width that share the full width on a phone, the sentence of the pressed one stacked with the other two, the sentence under High saying that the answer takes longer and costs more tokens, a save announced by the new sentence, a failed save naming the choice it is still on ("Not saved: \"Reasoning\" is still set to medium."), and an unknown stored choice leaving no half pressed. It changes no hop of the Data-flow window. A models list that fails to load shows its own problem with a retry inside the Model panel, under the stored alias alone, and the switches keep working. "Personal data" holds "Mask personal data in the app": the title says the outcome, and a second line under it in the Label style names the mechanism ("Presidio"). "Tracing in Phoenix" holds "App traces to Phoenix", "Group LiteLLM calls per chat message" and "App LLM traces to Phoenix". While app traces are On the grouping switch is disabled with its stored half still pressed, and its sentence says why (app traces already group each question into one trace) in place of the On or Off sentence; with app traces Off it works as before. The app LLM traces switch is the reverse: disabled while app traces are Off, with a sentence saying the app sends no spans then. Each panel holds a `SegmentedToggle` with On and Off (equal halves; they share the full width on a phone), and under it the sentence for the pressed half. Every sentence a switch can show is in the page, stacked in one grid cell with the shown one visible and the others `visibility: hidden` and `aria-hidden`, so the box is as tall as the longest in every language and width and switching moves nothing below (`text-wrap: pretty` keeps a lone word off the last line). While "Mask personal data in the app" is Off its sentence is an inline notice (Tone fill, Ink 14px, 8px radius, 10px × 12px padding, never red: Red Means Trouble) saying in plain words that names reach the model provider and Phoenix as written; On, the same cell shows the plain sentence. Pressing a half saves at once, with no Save button and no optimistic change: the pressed half follows the stored value. Each panel is a `section` named by its title, and its toggle group is described by the sentence it shows (`aria-describedby`), so the grouping switch's reason is read with it. Saving is said in the panel of the switch pressed: its group is `aria-busy`, and a reserved 16px line under the sentence reads "Saving…" in Ink 2, then "Saved" in Ink for five seconds (nothing moves; a press while a save runs is ignored, never disabled, so the focus stays on the half), while one visually hidden `role="status"` for the page announces the saved switch's name and its new sentence once. A failed save keeps the old half pressed and shows the problem inside the panel of the switch that failed, under the sentence, in red (Red Means Trouble) with `role="alert"`, naming the switch and the state it is still in ("Not saved: \"App traces to Phoenix\" is still off.") before the cause; it unfolds downward from the touched control, so only what follows it moves. A settings request that never loaded shows the problem banner with a retry in place of the panels. From a content column of 1020px (a container query on the page's own width, so the docked chat narrows it without changing the window: 1440 and 1280 without the chat) the panels keep their 640px on the leading side and the Data-flow window takes the rest and runs the panels' full height: the top of its card (the bar, the graph and the "In Phoenix" fact) sticks to the top of the scrolling main column until the panels end, and the hop rows scroll beneath it, so the picture and the fact the grouping switch changes stay in view while any switch is pressed (the whole window, 1116px, outgrows the main column at 1440×900, and the panels, 1283px, outgrow the window; the top part is about 530px in English and 550px in Polish); narrower (1024 with the chat open, a tablet, a phone) it follows the panels in one column, at the panels' width at most. Source order is reading order: the switches, then what they do.
 
 ### Data-flow window (signature)
+
 The Settings page's picture of where the chat's texts go and in what form, for the stored switches (never for a half that is pressed and not yet saved; Operate mode: a readout, not a control). A `WindowPanel` named "Where the chat's data goes" (the section's `h2`, wrapping on a phone), with the trailing fact "As saved" from `sm` up and the three lamps dark: lamps are for first responses (The Lamps Say Who Owes Rule), so no lamp marks masked or raw. Max 640px, one `section`. The `WindowPanel` holds the graph and the "In Phoenix" fact, square at its bottom corners, and the hop list continues the card under its ink edge (Sheet, ink sides, the panel radius at the bottom), so beside the panels the top part can stick while the hops scroll beneath it; a paper shadow there covers its rounded top corners, which the hops' side borders would otherwise show through.
 
-- **Graph:** `aria-hidden`, max 520px and centred, in a grid of five columns (side node, gap, spine, gap, side node) that gives the nodes their width first and the gaps the rest (never under 14px, so it holds at 320px). Nodes are Sheet boxes on a 1.5px ink line, 8px radius, mono 13px semibold names, 36px tall: App, LiteLLM and Model provider down the spine, Presidio on the leading side and Phoenix on the trailing side, each reached by both the App and LiteLLM without a crossing (the App to Phoenix and LiteLLM to Presidio edges run as elbows). App, Presidio, LiteLLM and Phoenix sit inside a dashed Hairline boundary labelled "Runs on this machine" in the Label style; Model provider sits outside it, so the one edge that leaves the machine crosses the line. A "Model provider" or "Dostawca modelu" node wraps between its words where the width runs out, never inside one.
-- **Edges:** a sent edge is a 1.5px ink line with a 9px ink arrowhead; a not-sent edge is a dashed Hairline without an arrowhead; while the settings load the app's edges are plain Hairlines. Each edge carries its state as a stamp laid over it, wider than the lane when its words need it: "Names as written" and "As written" are the ink-filled stamp (the heaviest state draws the eye), "Placeholders", "Masked" and "Sent" the neutral outline stamp, "Not sent" Ink 2 mono capitals on a Sheet. Never red (the unsafe state is not trouble: Red Means Trouble), never amber or green. The three stamps in the lane under the App sit at two heights (the middle one higher) so two wide ones never touch at phone widths; the App to Presidio edge is too short to carry a stamp (its gap is 14px at 320px), so its stamp sits in the free row above it, centred on the gap; the stamp under the LiteLLM to Phoenix edge may wrap its words and reserves its widest variant's height.
-- **List:** under the graph, the same facts in words, and what a screen reader reads (the graph is hidden from it, so nothing is said twice). First, right under the graph, "In Phoenix" with how it groups (one trace per question with the tool steps, one per question with LiteLLM's calls only, one per model call), not a hop and so outside the list, closing the top part of the card with its ink edge. Then a `ul` in the order App to Presidio, App to LiteLLM, App to Phoenix, LiteLLM to Presidio, LiteLLM to Model provider, LiteLLM to Phoenix. A row is the hop's name in the Label style (Ink 2) with its stamp on the trailing edge, and under them its sentence in Body compact on dashed Hairlines, the last row open; the "In Phoenix" fact takes the same form without a stamp. Each row says what the hop carries for the stored switches: the App to Presidio hop is sent only while the app masks and exports its spans, and carries the texts of those spans, never a question or a tool result; the App to LiteLLM and LiteLLM to Model provider hops carry the people the app knows as placeholders while it masks and names as written otherwise, the guardrail masking e-mail addresses, phone numbers, IBANs and PESELs and a card number refusing the request in both states, and, unless the fallback model is Off, the LiteLLM to Model provider hop says that a request whose provider fails goes to the fallback model's provider too (chat ADR 0019); LiteLLM to Presidio is always sent; LiteLLM to Phoenix carries each model call as the provider received it; the App to Phoenix hop is not sent with app traces off, masked with them on and the app masking, as written with them on and the app not masking.
+- **Graph:** `aria-hidden`, max 520px and centred, in a grid of five columns (side node, gap, spine, gap, side node) that gives the nodes their width first and the gaps the rest (never under 14px, so it holds at 320px). Nodes are Sheet boxes on a 1.5px ink line, 8px radius, mono 13px semibold names, 36px tall: App, LiteLLM and Model provider down the spine, Presidio on the leading side and Phoenix on the trailing side, each reached by both the App and LiteLLM without a crossing (the App to Phoenix and LiteLLM to Presidio edges run as elbows). App, Presidio, LiteLLM and Phoenix sit inside a dashed Hairline boundary labelled "Runs on this machine" in the Label style; Model provider and Embedding model sit outside it, so the two edges that leave the machine cross the line. The Embedding model has a row of its own under the Model provider, reached by an edge that leaves the spine inside the boundary and runs down the leading column past the provider: no phone has the width for the two side by side ("Embedding" alone takes 79px). Its node starts at that edge and reaches into the empty columns after it. A "Model provider" or "Dostawca modelu" node wraps between its words where the width runs out, never inside one.
+- **Edges:** a sent edge is a 1.5px ink line with a 9px ink arrowhead; a not-sent edge is a dashed Hairline without an arrowhead; while the settings load the edges that depend on them (App to LiteLLM, App to Phoenix) are plain Hairlines. Each edge carries its state as a stamp laid over it, wider than the lane when its words need it: "Names as written" and "As written" are the ink-filled stamp (the heaviest state draws the eye), "Placeholders", "Masked" and "Sent" the neutral outline stamp, "Not sent" Ink 2 mono capitals on a Sheet. Never red (the unsafe state is not trouble: Red Means Trouble), never amber or green. The three stamps in the lane under the App sit at two heights (the middle one higher) so two wide ones never touch at phone widths, and so do the two under the boundary (the embedding model's higher, hung from the leading edge so it never crosses the boundary's side); the App to Presidio edge is too short to carry a stamp (its gap is 14px at 320px), so its stamp sits in the free row above it, centred on the gap; the stamp under the LiteLLM to Phoenix edge may wrap its words and reserves its widest variant's height.
+- **List:** under the graph, the same facts in words, and what a screen reader reads (the graph is hidden from it, so nothing is said twice). First, right under the graph, "In Phoenix" with how it groups (one trace per question with the tool steps, one per question with LiteLLM's calls only, one per model call), not a hop and so outside the list, closing the top part of the card with its ink edge. Then a `ul` in the order App to Presidio, App to LiteLLM, App to Phoenix, LiteLLM to Presidio, LiteLLM to Model provider, LiteLLM to Embedding model, LiteLLM to Phoenix. A row is the hop's name in the Label style (Ink 2) with its stamp on the trailing edge, and under them its sentence in Body compact on dashed Hairlines, the last row open; the "In Phoenix" fact takes the same form without a stamp. Each row says what the hop carries for the stored switches: the App to Presidio hop is always sent, with the knowledge base's articles, resolutions and searches and, while the app masks and exports its spans, the texts of those spans, never a question or a tool result; the App to LiteLLM and LiteLLM to Model provider hops carry the people the app knows as placeholders while it masks and names as written otherwise, the guardrail masking e-mail addresses, phone numbers, IBANs and PESELs and a card number refusing the request in both states, and, unless the fallback model is Off, the LiteLLM to Model provider hop says that a request whose provider fails goes to the fallback model's provider too (chat ADR 0019); LiteLLM to Presidio is always sent; LiteLLM to Embedding model always carries the knowledge base's texts masked by type, whatever the switches say, and the App to LiteLLM sentence says those texts go masked too; LiteLLM to Phoenix carries each model call as the provider received it; the App to Phoenix hop is not sent with app traces off, masked with them on and the app masking, as written with them on and the app not masking.
 - **States:** every stamp and every sentence stacks all its variants in one cell (the shown one visible, the others `visibility: hidden` and `aria-hidden`), so a saved switch changes words and never the height. While the settings load the nodes and edges are drawn and the stamps and sentences are empty in their reserved slots. A settings request that never loaded replaces the whole page, the window included, with the problem banner.
-- **Room for the knowledge base:** the knowledge base's hops (import and search through Presidio to the embedding model, always masked) are a second node outside the boundary on a branch that has them.
 
 ### Desk Summary (signature)
+
 Above support staff's queue, whatever the search or filters, a strip of four cells across all tickets: a Sheet box with a 1.5px ink line and 12px radius, cells divided by 1.5px Hairlines, four across once the strip is 700px wide and two by two below that (a phone, or the page beside the open chat), a container query on the strip's own width. Each cell is at least 76px tall and holds a large Jersey count (44px, 36px on phones, tabular) beside its lamp and its words in 13px: "SLA breaches still unanswered" (the live breaches, the red rows, worded so it reads apart from the SLA filter's Breached, which also holds the settled ones), "due within an hour", "with an unanswered customer comment", "open and unassigned". A count above zero is lit: its lamp shines (red, amber, amber, off for unassigned), the breach count is Trouble Red and the others Ink, and the whole cell is a link (Card on hover, the words underlined) that opens the list narrowed to exactly its tickets (`attention`, the same SQL condition as the count), marked `aria-current` and filled with ink while the list is exactly that; a zero count is plain Ink 2 text with an unlit lamp. A visually hidden "Across all tickets:" names the list for a screen reader. The strip holds its height while the counts load.
 
 ### Queue Window (signature)
+
 The home page's list is a window: its bar names the sort order ("Response deadline") and, on the trailing edge, the total ("50 tickets"), and for support staff lights one lamp for the desk, red while a breach waits unanswered, amber while a deadline is within the hour or a customer's comment waits, green otherwise; a customer's queue lights none. Under the bar a Card area (16px top padding, ink rule under it) holds the filter bar, then the table on Sheet, then a Card footer with an ink rule above it holding the pager.
 
 ### Ticket Table (signature)
+
 The list's fixed-layout table: a Sheet header row of mono 11px Ink 2 capitals over a 1.5px ink rule, Sheet body rows separated by dashed Hairlines and Card on hover. The reference is a mono ink underlined link, the title truncates on one line, the assignee is Ink (Ink 2 "Unassigned"), status is a neutral stamp, and priority recedes when routine (Low, Normal in Ink 2), reads plain when High and semibold when Critical, and a Critical ticket's title is led by the filled ink Critical stamp (read aloud as "Critical priority"), so the one priority that cannot wait is marked where the eye starts the row, in the stacked layout too, and never in red. A customer's list says "Needs your answer" in semibold Ink in place of the Waiting for customer stamp. The Response column is the clock, read against the response deadline and kept current (the clock ticks every 30 s, the list refetches every minute while visible), each support clock led by its lamp set in the clock's first line so it stays beside the words when they wrap: "Due in 40 min" (green; amber and semibold within the last hour), "Due now", "4 h over" (semibold Trouble Red) for a ticket still awaiting a first response, then the settled ones in Ink 2 with an unlit lamp, "Answered in 2 h" or "Closed unanswered", and when the settled clock breached the SLA, "Answered 6 h late" or "Closed unanswered, late" (still Ink 2, no stamp; a screen reader hears the full sentence, "First response 6 h after the response deadline", instead of the short form). Only the live breach ("over") takes the danger SLA stamp before the clock, in place of a lamp; its visible "SLA" is `aria-hidden` beside a visually hidden "SLA breached". The stamp stays beside the clock, and a clock too long for its column wraps its own words. Durations are written with unit symbols in both languages ("2 d 4 h", "35 min"), and the Polish short forms stay short where the column is narrow ("Czeka na Ciebie" for Needs your answer, "Bez odpowiedzi, po terminie" for a late close, the status stamp in the same row saying Closed), so a row keeps one line at 1024 to 1440 in both languages; only a long settled Polish clock, hours with minutes or days with hours ("Odpowiedź 1 h 30 min po terminie"), still wraps its words. Once the first response has settled the clock, a ticket in progress whose latest public comment is a customer's (an unanswered customer comment, `unansweredCustomerCommentAt`) reads "Customer wrote 20 min ago" in semibold Ink after an amber lamp in its place, by the largest unit so it holds one line ("Klient napisał 6 d temu"): support's next piece of work, never red, as red stays for a live breach. A customer reads the clock in their own words instead, with no stamp, no lamp, no deadline and no weight that follows it: "Waiting for support for 3 hours" in Ink, and past the organization's SLA, calmly and still in Ink, "Waiting for support for 17 days, longer than the 4 hours we aim for" (the time the new-ticket form promised), then in Ink 2 "Answered after 2 hours", "Closed before support answered" and "Resolved before support answered"; a ticket waiting for the customer without a first response shows no clock, as "Needs your answer" already says whose turn it is. Support staff's queue opens on the response deadline order (awaiting a first response first, the earliest deadline first, then the other open tickets, then the closed ones); a customer's list on the latest update. With no rows the table is replaced by a centred empty state that names the search and each active filter that matched nothing, and offers Clear search and Clear filters, each only when it applies.
 
 From 640px to 950px of table width (half a desktop screen, or the list beside the open chat on a wide screen) each row takes two lines in a grid of fixed tracks, so the values line up down the list as columns without the header row: the reference (100px), the title on one line and the clock (start-aligned, as in the table), then under the title, for support staff, the organization, the assignee (120px), the status stamp (160px, as wide as the "Waiting for customer" stamp) and the labelled priority (140px, a semibold "Priorytet Krytyczny" on one line), and for a customer the status under the title and the labelled priority under the clock (300px). Only a customer's clock past the SLA, a sentence, wraps to a second line.
@@ -452,44 +477,63 @@ From 640px to 950px of table width (half a desktop screen, or the list beside th
 Narrower than 640px (on a phone, a small tablet, or beside the open chat on a laptop) the same table stacks each row into a two-column grid with a 12px vertical rhythm and a dashed Hairline between rows: the reference with the clock on the trailing edge (the trailing column takes at most 60% of the row, where the clock wraps its own words), the title on up to two lines (`text-wrap: pretty`, so the second line is not one stray word), then for support staff the organization with the status stamp and the assignee with the priority (labelled, as the word alone is ambiguous), and for a customer the status stamp with the priority. Leading values truncate; a labelled value wraps between its words, never inside one. In both stacked layouts the header row becomes screen-reader-only, the table roles are explicit so stacking keeps the semantics, and the reference link stretches over the whole row as one tap target.
 
 ### Chat Panel (signature)
+
 The read-only chat, docked in the shell (chat ADR 0006). It is drawn as the course's log card, docked: a window bar over a Sheet, from the desk's own tokens and parts; what sets it apart is that it shows its work.
 
 - **Frame:** an `aside` on Sheet, divided from the page by a 1.5px ink line on its leading edge where it docks beside it, in three rows: a window bar (Card, over a 1.5px ink rule, 8px × 16px padding: three dark 10px lamps, as no clock is the chat's to light, the `h2` "Chat" in the panel title's 26px Jersey capitals, a ghost `xs` New conversation, disabled while the conversation is empty, which asks first while a proposed action still waits for a decision (the leave dialog's shape: "Start a new conversation?", saying the proposed action is discarded and nothing is written, Keep conversation primary and focused beside an outline Start over), and a small close button), the conversation (scrolling, 14px × 16px padding, 16px between turns, kept at its bottom as an answer grows), and the composer (a Card footer over a 1.5px ink rule, as the queue window's pager sits). It stays mounted while closed, so the conversation survives navigation; `data-state` carries the last turn's state.
 - **Question:** a card on the trailing edge, at most 85% wide, Card under a 1.5px ink line, 14px Ink, 8px radius, 8px × 12px padding. It keeps the reader's line breaks and breaks long words anywhere. A question asked with a ticket open carries, 4px under the card on the trailing edge, a link to that ticket in the mono label (11px capitals, Ink 2, underlined: "ON RET-1042"), so an earlier "this ticket" still says which one after the page moves on (chat ADR 0013).
-- **Trace (signature):** the work behind the answer, under the question and before the answer, as a timeline of 13px steps, one per tool the model called, in the order the calls arrived. Each step leads with what the chat does in Ink semibold, as a comment's author line leads its comment ("Searching tickets", "Reading ticket RET-1012"), with the arguments the model chose under it in Ink 2 ("status Waiting for customer, organization Acme Corp"), so the work reads from across a room while the 14px answer stays the peak; the steps sit 8px apart and 12px above the answer. Where the provider streams a call while the model writes it, the step appears as soon as the model names the tool, with what the chat does and no arguments yet ("Reading a ticket", "Preparing a comment"), and takes its words in place once the model call that wrote it has ended, just before the tool runs ("Reading ticket RET-1012"), growing downward. The arguments are put into words, with ticket labels and dates in the reader's language, never shown as JSON. Under a ticket search the ticket list can repeat exactly (at most one category and one priority, no author, date or deadline criterion; chat ADR 0010), a 13px Ink semibold link underlined in ink, "Show these in the list", opens the list with that search's filters and order in its address, so the reader moves from the answer to the queue in one click; like every link in the conversation, it closes the panel where the panel covers the page. Each step has a 12px marker on a 1px Hairline rail: an Ink `xs` spinner on the step the chat is on and on a call the model is still writing, a drawn Ink check on a step it moved past, a hollow 7px ring on the last step of a turn stopped or failed before the answer (it may never have finished) and on every call the model never finished writing. A turn the turn budget ended (`turn-budget-exceeded`, chat ADR 0023) keeps the check on its last complete step: the budget ends a turn between its tools, so every complete step ran. Before the first call, and until the first piece of the model's reasoning, a single "Preparing the answer…" step holds the place. `data-step` carries each step's state.
+- **Trace (signature):** the work behind the answer, under the question and before the answer, as a timeline of 13px steps, one per tool the model called, in the order the calls arrived. Each step leads with what the chat does in Ink semibold, as a comment's author line leads its comment ("Searching tickets", "Reading ticket RET-1012"), with the arguments the model chose under it in Ink 2 ("status Waiting for customer, organization Acme Corp"), so the work reads from across a room while the 14px answer stays the peak; the steps sit 8px apart and 12px above the answer. Where the provider streams a call while the model writes it, the step appears as soon as the model names the tool, with what the chat does and no arguments yet ("Reading a ticket", "Preparing a comment"), and takes its words in place once the model call that wrote it has ended, just before the tool runs ("Reading ticket RET-1012"), growing downward. The arguments are put into words, with ticket labels and dates in the reader's language, never shown as JSON. Under a ticket search the ticket list can repeat exactly (at most one category and one priority, no author, date or deadline criterion; chat ADR 0010), a 13px Ink semibold link underlined in ink, "Show these in the list", opens the list with that search's filters and order in its address, so the reader moves from the answer to the queue in one click; like the conversation's other links to a page (a citation stays in the panel), it closes the panel where the panel covers the page. Each step has a 12px marker on a 1px Hairline rail: an Ink `xs` spinner on the step the chat is on and on a call the model is still writing, a drawn Ink check on a step it moved past, a hollow 7px ring on the last step of a turn stopped or failed before the answer (it may never have finished) and on every call the model never finished writing. A turn the turn budget ended (`turn-budget-exceeded`, chat ADR 0023) keeps the check on its last complete step: the budget ends a turn between its tools, so every complete step ran. Before the first call, and until the first piece of the model's reasoning, a single "Preparing the answer…" step holds the place. `data-step` carries each step's state.
 - **Reasoning:** when the model returns reasoning before its answer (chat ADR 0020), a step "Thinking" takes the place of the preparing step on the first piece, drawn the same way. Under it, in line with its words, the reasoning flows in a window three lines tall (60px) that shows its latest lines: 13px Ink 2 at a 20px line height, through the answer's Markdown renderer and its word-by-word flow, with no space between blocks, so the window always holds whole lines. The window keeps its height, so nothing below it moves, and a screen reader does not see it. On the first event that is not reasoning the window folds at once and the step reads "Thought for 4 s" behind a drawn check; the browser counts the seconds from the first piece to that event, and says at least 1. After the words comes a ghost `xs` button "Show reasoning" with `aria-expanded`, which unfolds the whole text downward under the step, in the same 13px Ink 2 with the answer's 8px between blocks. The step stays with its turn, and a turn has one: reasoning that arrives after another event joins its folded text. A turn stopped or failed before the first word of its answer keeps the step as "Thinking" behind a hollow Ink 2 ring (7px), with the button for what arrived, above the stop line or the problem banner; Try again starts the turn without it. The step opts out of the conversation's live region (`aria-live="off"`), so the reasoning is never announced; unfolded, it reads as ordinary content. The text is the provider's, in English also under a Polish question; the step's words follow the interface language. A turn without reasoning shows the preparing step alone, as before. Where the turn also has tool steps, the step sits under them, one for the whole turn. `data-step` carries the step's state: `active`, `done` or `interrupted`.
-- **Answer:** full width, no bubble, 14px Ink at a 1.55 line height, Markdown with 8px between blocks. It flows in word by word, catching up with the tokens that have arrived (and with the last ones after the stream ends), behind a 2px Ink caret that blinks at the end of the last block while the answer is being written. Every ticket reference becomes a link to the ticket in the queue's reference style (mono 13px, ink, underlined 4px below); the model's own links and images are dropped. Inline code is mono 13px on Tone at the stamp's 3px radius; a heading is 15px bold; a table is 13px with Hairline cells under the ticket table's header (mono 11px Ink 2 capitals on a Card), and scrolls sideways inside the answer rather than widening the panel. A speaker label ("You", "Chat") is visually hidden.
+- **Answer:** full width, no bubble, 14px Ink at a 1.55 line height, Markdown with 8px between blocks. It flows in word by word, catching up with the tokens that have arrived (and with the last ones after the stream ends), behind a 2px Ink caret that blinks at the end of the last block while the answer is being written. Every ticket reference becomes a link to the ticket in the queue's reference style (mono 13px, ink, underlined 4px below); the model's own links and images are dropped. A citation (`[2]`) that names one of the turn's sources becomes an Ink underlined link to that source's row once the answer is all on screen (see Sources); any other `[n]` stays text. A run of citations (`[1][2]`) does not break, and stays on the line of the word before it, so no line starts with a citation cut off from what it cites. Inline code is mono 13px on Tone at the stamp's 3px radius; a heading is 15px bold; a table is 13px with Hairline cells under the ticket table's header (mono 11px Ink 2 capitals on a Card), and scrolls sideways inside the answer rather than widening the panel. A speaker label ("You", "Chat") is visually hidden.
 - **Ticket rows:** under a finished answer, the tickets the tools returned, under a 1.5px ink rule as the table's rows sit under its header, one 13px row each with 8px above and below and a dashed Hairline after it, the whole row one link target. The reference (the queue's reference style) leads, the status stamp and the list's own Response cell sit on the trailing edge (the SLA stamp of a live breach first, then the clock with its lamp, with the same words, weights and hidden full sentence as the list; a customer reads the clock in their own words, with no stamp), and the title takes a line of its own below, truncated. Where the stamp and the clock do not share the line (a long status on a phone), the clock moves under the stamp whole rather than breaking between a number and its unit. Past five rows a ghost `xs` Show all unfolds the rest. A ticket that a proposed action card of the same turn shows gets no row, as the card already names it. The clock ticks like the list's, so the two never show different figures for one ticket.
-- **Proposed action card:** a write the chat proposed (chat ADR 0012), under the answer and its ticket rows, once the answer is all on screen: the course's window (`WindowPanel`, three dark lamps), lifted on the raised 4px shadow while it waits for a decision and laid flat once decided, as the one thing in the conversation that waits for the reader. Its bar names the kind ("New ticket", "Ticket closure", "Public comment", "Internal note") and, while the card waits, says "Proposed action" on its trailing edge. Its body has 12px above, 14px below and 16px sides. A close and a comment name their ticket first, as the ticket page's headline does: the reference in the queue's reference style, "·", the title (breaking anywhere) and the status chip, read by the server for the proposal; the card's accessible name is the kind, the reference and the title. Support staff's comment adds a 12px Ink 2 line naming its readers: "Visible to Acme Corp", or "Visible to support staff only" for a note. A customer's card names none, as their only readers are support staff and their own organization. The fields come from the proposed action, never from the model's text: a new ticket's title, description and category as terms (the mono label in Ink 2, as in the facts list) over values, a close's resolution when one was given, a comment's body in the conversation's own comment box (the conversation's `CommentSurface`, drawn as the reader's own comment would be: a Sheet under an ink edge for support staff, a Card under a Hairline for a customer, Amber Wash under a dashed Amber Edge for an internal note). Under them, past a dashed Hairline 14px below the fields (the decision is not one more field), a 12px Ink 2 line, "Nothing is written until you confirm." or, on a close, the close dialog's own "Closing is final. After that, only support staff can add comments to the ticket.", and two `sm` buttons: the confirm named for the write ("Raise ticket", "Send to Acme Corp" for support staff and "Send to support" for a customer, "Add internal note", "Close ticket"), on the ink fill, as a close weighs in its sentence rather than a colour, and an outline Reject, with 8px sides plus a 12px spinner slot reserved in the label, so they read as the desk's 16px sides. While a decision is sent, its button keeps its label, its width and its full colour (busy, not unavailable) and leads the label with an `xs` spinner in the label's own colour (white on a fill, Ink on the outline), and exposes `aria-busy`; the other button is only disabled. Nothing beside the buttons moves. The outcome replaces them in a status line under the same Hairline, 14px: semibold Ink with the ticket's reference link when done, led by the trace's drawn check (the one outcome that wrote something), Ink 2 when rejected, changed since the proposal, refused (with the refusal's sentence, or "The chat's actions are stopped." while support staff have stopped them, chat ADR 0022), replaced ("Replaced by the proposed action below.", as the newer card follows it in the conversation) or expired. None of these is drawn as a failure; only a request that never got an answer shows a Trouble Red line and leaves the buttons. A done card keeps its fields in Ink: it is the record of what was written. A card that wrote nothing (every other outcome) recedes: its fields and comment body turn Ink 2 (7.1:1 on a Sheet, 6.8:1 on a Card, 6.5:1 on an internal note's Amber Wash), whole and in place, neither clamped nor collapsed, so they stay readable to ask the chat again and nothing under the card moves beyond the buttons it loses; the kind and the ticket line stay in Ink, and the outcome line is unchanged. Replaced and expired show without a click, and focus stays on the card after a decision. `data-operation` and `data-outcome` carry the kind and the state, and `data-receded` marks a card that wrote nothing.
+- **Sources:** under the answer and its ticket rows, once the answer is all on screen, so nothing below the text moves while it is written. The sources the answer cites come first, titled "Sources" (the mono label in Ink 2, over a 1.5px ink rule as the ticket rows sit, each row followed by a dashed Hairline); the rest follow after 12px as "Also found", quieter (the label at regular weight, a medium-weight title), so a source the answer never leaned on does not read as evidence for it. With no citation at all every source sits under "Also found". A cited row keeps the number the model cited it by; a row under "Also found" has none, as nothing cites it and its number would read as out of order after the cited ones. A row is a 24px mono number (cited rows only), then the title as an Ink underlined link stretched over the row, the matched section and a line with the collection and the date. The number is drawn for the eye (`[2]`) and a visually hidden "Source 2:" names it for a screen reader. A citation in the answer is named "Source 2: Single sign-on and signing in" and is an in-page link, padded to a target of about 24px each way (4px × 2px, with the trailing 4px taken back by a negative margin so punctuation follows `]`): following it moves the focus to the row (a 2px Ink ring for the keyboard) and scrolls it into view within the conversation, smoothly unless motion is reduced; the row turns Tone for 1.6s, and while the pointer or the focus is on a citation. Following one neither navigates nor closes the panel on a narrow screen. `data-marked` carries the mark.
+- **Proposed action card:** a write the chat proposed (chat ADR 0012), under the answer and its ticket rows, once the answer is all on screen: the course's window (`WindowPanel`, three dark lamps), lifted on the raised 4px shadow while it waits for a decision and laid flat once decided, as the one thing in the conversation that waits for the reader. Its bar names the kind ("New ticket", "Ticket closure", "Public comment", "Internal note") and, while the card waits, says "Proposed action" on its trailing edge. Its body has 12px above, 14px below and 16px sides. A close and a comment name their ticket first, as the ticket page's headline does: the reference in the queue's reference style, "·", the title (breaking anywhere) and the status chip, read by the server for the proposal; the card's accessible name is the kind, the reference and the title. Support staff's comment adds a 12px Ink 2 line naming its readers: "Visible to Acme Corp", or "Visible to support staff only" for a note. A customer's card names none, as their only readers are support staff and their own organization. The fields come from the proposed action, never from the model's text: a new ticket's title, description and category as terms (the mono label in Ink 2, as in the facts list) over values, a close's resolution when one was given, a comment's body in the conversation's own comment box (the conversation's `CommentSurface`, drawn as the reader's own comment would be: a Sheet under an ink edge for support staff, a Card under a Hairline for a customer, Amber Wash under a dashed Amber Edge for an internal note). Under them, past a dashed Hairline 14px below the fields (the decision is not one more field), a 12px Ink 2 line, "Nothing is written until you confirm." or, on a close, the close dialog's own "Closing is final. After that, only support staff can add comments to the ticket.", and two `sm` buttons: the confirm named for the write ("Raise ticket", "Send to Acme Corp" for support staff and "Send to support" for a customer, "Add internal note", "Close ticket"), on the ink fill, as a close weighs in its sentence rather than a colour, and an outline Reject, with 8px sides plus a 12px spinner slot reserved in the label, so they read as the desk's 16px sides. While a decision is sent, its button keeps its label, its width and its full colour (busy, not unavailable) and leads the label with an `xs` spinner in the label's own colour (white on a fill, Ink on the outline), and exposes `aria-busy`; the other button is only disabled. Nothing beside the buttons moves. The outcome replaces them in a status line under the same Hairline, 14px: semibold Ink with the ticket's reference link when done, led by the trace's drawn check (the one outcome that wrote something), Ink 2 when rejected, changed since the proposal, refused (with the refusal's sentence, or "The chat's actions are stopped." while support staff have stopped them, chat ADR 0022), replaced ("Replaced by the proposed action below.", as the newer card follows it in the conversation) or expired. None of these is drawn as a failure; only a request that never got an answer shows a Trouble Red line and leaves the buttons. A done card keeps its fields in Ink: it is the record of what was written. A card that wrote nothing (every other outcome) recedes: its fields and comment body turn Ink 2 (7.1:1 on a Sheet, 6.8:1 on a Card, 6.5:1 on an internal note's Amber Wash), whole and in place, neither clamped nor collapsed, so they stay readable to ask the chat again and nothing under the card moves beyond the buttons it loses; the kind and the ticket line stay in Ink, and the outcome line is unchanged. Replaced and expired show without a click, and focus stays on the card after a decision. A card that arrives while the reader waits for it (focus in the empty question box, or nowhere) takes the focus and its focus ring, so Tab reaches the decision past the card's ticket link instead of through the conversation; a reader already typing the next question keeps the box, and Ctrl+K brings the focus back to it. `data-operation` and `data-outcome` carry the kind and the state, and `data-receded` marks a card that wrote nothing.
 - **States:** a stopped answer ends with a 13px Ink 2 line saying so. A failed turn shows the problem banner, with Try again on its trailing edge on the last turn; a question the guardrail blocked for personal data has none, as the same question would be refused again, and neither has a turn that spent its turn budget (`turn-budget-exceeded`), as the same question would spend it again. The conversation is a polite live region, busy while an answer streams and until it is fully on screen, so it is read once complete rather than word by word. It follows its growing end while the reader is at the end, and leaves a reader who scrolled up where they are.
 - **Motion:** arrivals decelerate (`cubic-bezier(0.16, 1, 0.3, 1)`) and departures are instant. The panel enters from the trailing edge beside the page (24px, 320ms) and from below where it covers it (16px, 280ms); a question, a step, a stop line or an error rises 6px and fades in (260ms); the example questions follow each other 60ms apart; a step's new marker settles from 40% scale (220ms) and its check draws itself (320ms); the first words of the answer fade in (200ms). Under `prefers-reduced-motion` every movement becomes a 150ms fade, the check appears drawn and the caret stops blinking; the flowing answer shows whole. The motion lives in `features/chat/chat-motion.ts`, not in the theme.
-- **Composer:** a 64px non-resizing textarea (14px) beside one 96px × 44px button slot, lifted 3px so the button's shadow ends with the box: Send (the ink pill) at rest, Stop (outline) while an answer streams, in the same slot so neither moves. The textarea stays editable while an answer streams. Enter sends, Shift+Enter breaks the line. Under it, a 12px Ink 2 line: "Raising, closing and commenting need your confirmation."
-- **Open ticket:** while the page beside the chat shows a loaded ticket, one 13px row above the textarea names it, as a group labelled "Asking about RET-1042": the reference (the queue's reference style, a link), an Ink 2 "·", the title in Ink 2 truncated to the row, and a `2xs` close button ("Stop asking about RET-1042") on the trailing edge. The placeholder becomes "Ask about RET-1042 or say what to do". The row grows the composer upward, so the textarea and its button keep their place; it is announced politely as the ticket changes. Removing it hands focus to the textarea and lasts until the reader leaves that ticket.
-- **Empty conversation:** the empty state ("Ask about your tickets" and a hint that says what the chat reads and, for the reader's role, what it can also prepare for them to confirm), then three example prompts for that role (two questions and one write, "Raise a ticket: the PDF export fails for me." for a customer, "Add an internal note to RET-1031: we are checking the logs." for support staff) as `SuggestionButton`s 10px apart; one tap asks it. With a ticket open the questions are about that ticket instead: "Summarise this ticket" and "What is the customer waiting for?" for support staff, "Where does this ticket stand?" for a customer.
-- **Below `lg`:** the panel covers the area under the header at full width, and following a ticket link from an answer closes it to show the ticket.
+- **Composer:** a 64px non-resizing textarea (14px, named `question`) beside one 96px × 44px button slot, lifted 3px so the button's shadow ends with the box: Send (the ink pill) at rest, disabled while the box holds no question, Stop (outline) while an answer streams, in the same slot so neither moves. The textarea stays editable while an answer streams. Enter sends, Shift+Enter breaks the line, and ArrowUp in an empty box brings back the last question asked, to ask again or change; with text in the box the arrow moves the caret as usual. Under it, a 12px Ink 2 line: "Raising, closing and commenting need your confirmation."
+- **Open ticket:** while the page beside the chat shows a loaded ticket, one 13px row above the textarea names it, as a group labelled "Asking about RET-1042": the reference (the queue's reference style, a link), an Ink 2 "·", the title in Ink 2 truncated to the row, and a `2xs` close button ("Stop asking about RET-1042") on the trailing edge. The placeholder becomes "Ask about RET-1042, look up or say what to do". The row grows the composer upward, so the textarea and its button keep their place; it is announced politely as the ticket changes. Removing it hands focus to the textarea and lasts until the reader leaves that ticket.
+- **Empty conversation:** left-aligned at the top of the conversation, not the centred empty state: "Ask about your tickets" in bold Ink (an `h3`), one 14px Ink 2 line saying that how-to questions are answered from the knowledge base with sources, then the questions for the reader's role as `SuggestionButton`s 10px apart; one tap asks it. What the chat can also write for the reader to confirm is said once, by the composer's line, and shown by the write among the questions. When tickets wait for the reader's answer, they lead, counted, under "Waiting for your answer" in the mono label, Ink 2: "Show the 9 SLA breaches still unanswered" for support staff (the desk summary's first count), "Show our 3 tickets waiting for our answer" for a customer (their Needs my answer view); the examples follow 16px below under "Or ask". Only those two counts lead, because the chat's ticket search can repeat their criteria (a response deadline before now, the waiting for customer status), so the answer lists as many tickets as the question names; the desk's other counts have no such criterion. The counts are fetched while the panel is open and refetched every minute like the list's, and the questions wait for them, so none is swapped for another under the pointer; with nothing waiting, or counts that failed, the role's own ticket question takes the lead's place with no labels: "Which of our tickets wait for our answer?", "How do I change our plan?" and "Raise a ticket: the PDF export fails for me." for a customer; "Which Acme Corp tickets wait for the customer?", "How do I reset two-factor authentication?" and "Add an internal note to RET-1031: we are checking the logs." for support staff. With a ticket open the questions are about that ticket instead: "Summarise this ticket", "What is the customer waiting for?", "Find similar resolved tickets" and "Assign this ticket to me" for support staff, "Where does this ticket stand?" for a customer.
+- **Below `lg`:** the panel covers the area under the header at full width, and any move to another page closes it to show that page: a ticket link from an answer, a header tab, Back.
 
 **The Alive Not Loud Rule.** The chat is where the desk is allowed to impress, and it does so through motion and states, never through new colours, gradients or a persona: tool calls arriving step by step, the answer streaming in smoothly, the panel opening with intent. Everything stays on the desk's tokens, and every motion respects `prefers-reduced-motion`.
 
 **Known drift.** The answer's 1.55 line height is a one-off.
 
+### Knowledge Base
+
+The knowledge base's two pages (`/knowledge`, `/knowledge/:id`) are built from the desk's parts: a `PageHeader`, the search in its own Panel (the filter bar's search row: input and Search, bottom-aligned), and the results in another.
+
+- **Results by source:** the search returns chunks, but the list shows sources. Each article or resolved ticket is one row, at the place of its nearest chunk, and the count names sources ("3 sources found", the mono label in Ink 2). A row is the title as a 16px semibold Ink link underlined in ink (1.5px, 3px below), then the section that matched (14px medium Ink), an excerpt in Ink 2 14px held to 60ch (about 78 characters; a `ch` is a digit, wider than the average letter) (three lines; a resolved ticket's problem in two and its resolution in up to four, after a semibold Ink "Resolution:", room for a whole resolution of about 300 characters, since it is the answer the reader came for), the article's other matched sections after "Also matched:" as an inline list of 13px semibold Ink underlined links, each followed by a dot (so a wrapped line ends on one), and a 13px Ink 2 line with the visibility chip, the collection (or "Ticket resolution", for a resolved or closed ticket alike) and the update date. From a row 720px wide (a container query, so the docked chat narrows it), that line becomes a 200px column of its own, 48px beside the 60ch of title and excerpt and top-aligned with the title: the chip leads it, so who may read each source runs down one edge of the list. A ticket's title is led by its reference in mono, as everywhere. The rows divide by dashed Hairlines, as table rows do; there is no score, the order says which is nearest. When even the nearest source is only a loose match (knowledge ADR 0011), the count is followed, 4px below, by one 14px Ink line held to 60ch, 16px above the list: semibold "No close match.", then that these are the nearest sources but none is close to the search, with "check what each one says before you rely on it" for support staff and a semibold Ink underlined Raise a ticket link for a customer. It is neutral, never red: a loose match is a weak lead, not trouble. The live region reads it after the count ("4 sources found. No close match.").
+- **Visibility chip:** neutral, naming who may read the source ("Public", "Acme Corp", "Your organization"); "Internal" is the dashed stamp, drawn as an internal note is (`Chip dashed`), so support staff read it as not for the customer.
+- **Opening at the match:** every article heading has an id from its heading path (`section-…`), and a result links to the section it matched. The article scrolls to that heading, takes the focus there after the h1 on arrival, and sets the section on Tone (6px radius, 12px × 14px, reaching 14px past the text column on both sides) with a neutral "Matches your search" chip on the heading's line.
+- **Article:** under the title the header's subtitle leads with the visibility chip, then the collection and the update date, in the results row's order. Prose at 15px on a 1.65 line height, links Ink underlined, held to 60ch, `text-wrap: pretty` on paragraphs and list items and balanced headings (h2 18px, h3 16px, bold). A section split for its length reads as one section under one heading. The back button says "Back to results" when the article was opened from a search, which it returns to, and "Knowledge base" otherwise. Once the header has scrolled away (as it has when a search opens the article at a section), a 48px bar hangs from the page's top edge over the article: Sheet, a 1.5px ink line on three sides, the panel radius at its bottom corners and the raised shadow, as a menu is lifted, holding the title (14px semibold, truncating), the visibility chip and one `xs` way back (to the ticket when the search came from one). It takes no height of its own, so it moves nothing, and it fades in and out (150ms); hidden, it is out of the tab order and the accessibility tree. A heading scrolled to keeps 64px clear of it. From a panel 720px wide (a container query), "On this page" stands 56px beside the prose (160px to 220px wide), sticky 64px from the top so it clears the bar: the mono label in Ink 2 over the article's h2 sections as 14px Ink 2 links 8px apart, the section being read in semibold Ink (`aria-current`), each entry as wide as its semibold copy so the mark never rewraps the list. A section is being read once its heading passes 30% of the viewport's height, the last one on screen once the article's end is in view, and one picked in the list until the reader scrolls on their own (the wheel, a touch or a key that scrolls; Tab onward from the heading keeps it). A pick scrolls to the heading and focuses it without changing the hash, which belongs to the search's match. An article of one section has no list; narrower, the article reads alone.
+- **States:** the start state says what the search does and offers three example queries for the reader's role as `SuggestionButton`s 10px apart (at most 480px wide); one tap searches it. While a new search runs, the previous answer stays at 55% opacity as a whole (`aria-busy`): its count, its "No close match." note and its sources, while the live region says "Loading…". With nothing found, which is also the answer to a query that masks to nothing but personal data (knowledge ADR 0010), support staff get advice on rewording and Clear search, which returns the focus to the field; a customer gets an outline Raise a ticket. An article that does not exist or is not visible is a `headline` not-found state. `/` anywhere outside a text field moves the focus to the search, and the empty, unfocused field shows it from `lg` as a key cap at its end (mono 12px Ink 2 on a Hairline, the stamp's 3px radius, hidden from screen readers, which hear `aria-keyshortcuts`), laid over the field so its going moves nothing.
+- **From a ticket:** support staff's Conversation panel carries an outline `xs` Find similar in the knowledge base in its head, which opens the search already asked with the ticket's title; it is not named like the search field, because it searches for this ticket rather than opening an empty search. The ticket's reference travels with the search (in the navigation state, through further searches and into the articles opened), and the results and articles lead back to it with an outline "Back to RET-1031" among the header's actions. A resolved ticket opened from the results carries the search too: its header puts Back to results, and Back to RET-1031 for a search begun on another ticket, where All tickets otherwise stands, so the way back is where the reader came from.
+
 ### Status Line
+
 Under the ticket page's headline, in place of a subtitle: the status stamp, "{priority} priority" (with the list's emphasis), "Assigned to {name}" or Ink 2 "Unassigned", and for support staff the clock as a sentence after its lamp ("First response due in 40 min", "First response after 2 h", or for a breach already settled, in Ink 2 beside an unlit lamp, "First response 6 h after the response deadline" or "Closed without a first response, after the response deadline"), or for a live breach "First response 4 h past the response deadline" after a danger "SLA breached" stamp in place of the lamp. That stamp is the page's only SLA mark, and only a live breach draws it. When a customer's public comment still awaits support's answer (an unanswered customer comment), support staff read after the clock, beside an amber lamp in semibold Ink and never red, how long it has waited ("Customer wrote 20 min ago"), as the list's Response column says it; a customer never sees it. A customer reads the clock in their own words, as in the list, with no stamp and no lamp. Items wrap with a 12px gap and no separators. A customer whose answer is awaited reads "Support is waiting for your answer" in semibold Ink in place of the status stamp, followed by an outline Reply (`sm`; the composer's Send stays the one filled action) that glides the comment composer to the middle of the view and focuses it (no glide under reduced motion); support staff keep the stamp. A customer's status line on an open ticket keeps Reply's height (36px, 44px on a coarse pointer) whether Reply is there or not, so answering, which takes it away, moves nothing under the header. The customer's close dialog then opens on "Support asked you a question on this ticket. Close it anyway?" in semibold Ink beside an outline Answer instead (`xs`, focused first), which closes the dialog and hands focus to the composer, and labels the field "How was it solved?" for every customer ("Resolution" for support staff). On a ticket that is not theirs and not closed, support staff get an outline Assign to me in the action row above the h1, leading the trailing actions (before Close ticket), so its going moves no other action. One write sets the reader's own team and the reader; while it runs the button is disabled with its label and width kept, a refusal is told at the top of the side column like Close's, and once taken focus moves to "Assigned to {name}" in the status line.
 
 ### Live Region
+
 The ticket page holds one visually hidden polite live region (`useTicketWrites().status`) that announces each write the server took ("Comment sent.", "Details saved.", "Assigned to you.", "RET-1003 linked.", "Ticket closed."). A refused field takes the focus, the first one in form order.
 
 ### Empty State
+
 Centred, 36px vertical padding, Ink 2: an optional icon, a bold Ink title, the hint, and one action 16px below. A not-found state (the 404 page, a ticket that does not exist or is not visible) sets a 96px Jersey "404" in Ink as its icon (`NotFoundMark`); no emoji stands in for an icon. A state that stands for the whole page (not found, the route error) is `headline`: its title is the page's h1 in 32px Jersey, names the tab and takes the focus on arrival.
 
 ### History
+
 The audit history lists each change under a fixed 150px time column of mono 12px Ink 2 times (the time heads each entry on a phone): the actor in semibold, then the change as a sentence ("Status: New → In progress", "Assignee set to Sam Support"). A screen reader hears a pause after the actor (a visually hidden comma) and the arrow as a word: the arrow is `aria-hidden` beside a visually hidden "to" ("na" in Polish).
 
 ### Linked Tickets
+
 Support staff's panel lists each link (its reference a mono ink underlined link, its status a neutral stamp) with a ghost Remove; removing one takes one click and leaves an inline notice under the list, "Removed the link to RET-1012." with an outline Undo (`xs`, on a Sheet) that links it again as it was (link writes are idempotent and a potential duplicate keeps its direction whichever end asks), until the next removal or Link a ticket. Below sits an outline Link a ticket (`xs`) that unfolds the form in its place (Ticket search and Link as, then Cancel and an outline Link); focus moves into Ticket on open and back to Link a ticket on Cancel or after a link. After a removal focus moves to the next Remove, else the previous one, else the notice's Undo. Text people wrote (a title, a resolution) is quoted (“…” in English, „…” in Polish) and previewed up to its first line break and about 80 characters, cut between words with an ellipsis; when the preview leaves something out, both versions follow in full under Show the change, as a description edit always does.
 
 ## Do's and Don'ts
 
 ### Do:
+
 - **Do** read every colour, radius, border width, shadow and font from the tokens in `frontend/src/theme.ts`; components never hold a colour literal.
 - **Do** let the button recipe draw every button: set only `variant`, `size` and `colorPalette`, and fill at most one ink button per form or panel action area.
 - **Do** keep every control in a row at 40px with the same label row (`CONTROL_STYLE`, `FormField`).
@@ -503,6 +547,7 @@ Support staff's panel lists each link (its reference a mono ink underlined link,
 - **Do** show every tool call an AI feature makes, in words, before the answer it fed; later AI surfaces keep this transparency.
 
 ### Don't:
+
 - **Don't** bring back a blue or any second action hue; ink is the action and the focus.
 - **Don't** set a sentence in Jersey 25 or in mono capitals, fake a bold Jersey, or set text below 11px.
 - **Don't** blur a shadow or lift a plain panel, row or the queue window; only the raised card, dialogs, menus, floating notices and buttons take the hard offset.

@@ -13,21 +13,25 @@
   "confirmHint": "Raising, closing and commenting need your confirmation.",
   "empty": {
     "title": "Ask about your tickets",
-    "hint": {
-      "base": "Ask in plain language about the tickets you can see: their status, SLA and waiting time.",
-      "USER": "The chat can also prepare a new ticket, a comment or a closure for you to confirm.",
-      "SUPPORT": "The chat can also prepare a comment, an internal note or a closure for you to confirm."
-    }
+    "hint": "How-to questions are answered from the knowledge base, with sources."
+  },
+  "waiting": {
+    "label": "Waiting for your answer",
+    "orAsk": "Or ask",
+    "SUPPORT_one": "Show the SLA breach still unanswered",
+    "SUPPORT_other": "Show the {{count}} SLA breaches still unanswered",
+    "USER_one": "Show our ticket waiting for our answer",
+    "USER_other": "Show our {{count}} tickets waiting for our answer"
   },
   "prompts": {
     "USER": {
       "waiting": "Which of our tickets wait for our answer?",
       "raise": "Raise a ticket: the PDF export fails for me.",
-      "resolved": "Which of our tickets are resolved but not closed?"
+      "plan": "How do I change our plan?"
     },
     "SUPPORT": {
-      "breached": "Which new tickets have breached the SLA?",
       "organization": "Which Acme Corp tickets wait for the customer?",
+      "twoFactor": "How do I reset two-factor authentication?",
       "note": "Add an internal note to RET-1031: we are checking the logs."
     }
   },
@@ -38,6 +42,7 @@
     "SUPPORT": {
       "summary": "Summarise this ticket",
       "waiting": "What is the customer waiting for?",
+      "similar": "Find similar resolved tickets",
       "assign": "Assign this ticket to me"
     }
   },
@@ -48,8 +53,8 @@
   "askedOn": "on {{reference}}",
   "composer": {
     "label": "Your question",
-    "placeholder": "Ask about tickets or say what to do",
-    "ticketPlaceholder": "Ask about {{reference}} or say what to do",
+    "placeholder": "Ask, look up or say what to do",
+    "ticketPlaceholder": "Ask about {{reference}}, look up or say what to do",
     "send": "Send",
     "stop": "Stop"
   },
@@ -70,6 +75,14 @@
     "showAll": "Show all {{count}}",
     "showFewer": "Show fewer"
   },
+  "sources": {
+    "label": "Sources",
+    "listLabel": "Sources of this answer",
+    "otherLabel": "Also found",
+    "otherListLabel": "Other sources the search found, not cited in this answer",
+    "number": "Source {{number}}:",
+    "cite": "Source {{number}}: {{title}}"
+  },
   "errors": {
     "rate-limited": "Too many questions at once. Wait a moment and try again.",
     "unavailable": "The chat is not available right now. Try again later.",
@@ -83,6 +96,8 @@
     "searchTickets": "Searching tickets",
     "getTicket": "Reading ticket {{reference}}",
     "getTicketUnnamed": "Reading a ticket",
+    "searchKnowledge": "Searching the knowledge base",
+    "query": "“{{query}}”",
     "raise": "Preparing a new ticket",
     "close": "Preparing to close {{reference}}",
     "closeUnnamed": "Preparing to close a ticket",
@@ -256,7 +271,8 @@
         "presidio": "Presidio",
         "litellm": "LiteLLM",
         "phoenix": "Phoenix",
-        "provider": "Model provider"
+        "provider": "Model provider",
+        "embedding": "Embedding model"
       },
       "hop": "{{from}} → {{to}}",
       "phoenixTerm": "In Phoenix",
@@ -270,12 +286,12 @@
       },
       "hops": {
         "appToPresidio": {
-          "sent": "The texts of the app's spans, while app traces are on, to mask the personal data in them. Questions and tool results are not sent.",
-          "notSent": "The app asks Presidio nothing."
+          "sent": "The knowledge base's articles, resolutions and searches and, while app traces are on, the texts of the app's spans, to mask the personal data in them. Questions and tool results are not sent.",
+          "knowledgeOnly": "Only the knowledge base's articles, resolutions and searches, masked before they are embedded. The chat's questions and tool results stay out."
         },
         "appToLitellm": {
-          "placeholders": "The people the app knows as placeholders such as <PERSON_1>, everything else as the customers wrote it.",
-          "asWritten": "Names and other personal data included, as the customers wrote them."
+          "placeholders": "The people the app knows as placeholders such as <PERSON_1>, everything else as the customers wrote it. The knowledge base's texts to embed go masked.",
+          "asWritten": "Names and other personal data included, as the customers wrote them. The knowledge base's texts to embed still go masked."
         },
         "appToPhoenix": {
           "notSent": "The app sends no spans.",
@@ -290,6 +306,9 @@
           "placeholdersOrFallback": "The people as placeholders. The guardrail masks e-mail addresses, phone numbers, IBANs and PESELs, and a card number refuses the request. When the model's provider fails, the same request goes to the fallback model's provider.",
           "namesAsWritten": "Names as written. The guardrail masks e-mail addresses, phone numbers, IBANs and PESELs, and a card number refuses the request.",
           "namesAsWrittenOrFallback": "Names as written. The guardrail masks e-mail addresses, phone numbers, IBANs and PESELs, and a card number refuses the request. When the model's provider fails, the same request goes to the fallback model's provider."
+        },
+        "litellmToEmbedding": {
+          "masked": "The knowledge base's articles, resolutions and searches, with personal data replaced by its type, such as <PHONE_NUMBER>, whatever the switches say."
         },
         "litellmToPhoenix": {
           "sent": "Each model call, as the provider received it."

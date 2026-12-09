@@ -2,13 +2,15 @@ package app.retrofit.chat;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.entry;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-/// The evaluations hand LiteLLM the key of the alias the chat names, so they run on whichever provider a participant
-/// brings (chat ADR 0003).
+/// The evaluations hand LiteLLM the keys of the aliases they call, the chat's among them, so they run on whichever
+/// provider a participant brings (chat ADR 0003).
 class ChatEvalConfigurationTests {
 
 	private static final String CONFIG = """
@@ -36,6 +38,11 @@ class ChatEvalConfigurationTests {
 			      aws_access_key_id: os.environ/AWS_ACCESS_KEY_ID
 			      aws_secret_access_key: os.environ/AWS_SECRET_ACCESS_KEY
 			      aws_session_token: os.environ/AWS_SESSION_TOKEN
+			  - model_name: embedding
+			    litellm_params:
+			      model: gemini/gemini-embedding-2
+			      api_key: os.environ/GEMINI_API_KEY
+			      dimensions: 768
 			  - model_name: judge-gemini
 			    litellm_params:
 			      model: gemini/gemini-3.8-flash
@@ -81,6 +88,25 @@ class ChatEvalConfigurationTests {
 	@Test
 	void aLocalModelNeedsNoKey() {
 		assertThat(ChatEvalConfiguration.providerKeyVariables(CONFIG, "chat-local")).isEmpty();
+	}
+
+	@Test
+	void theRunGetsTheKeysOfEveryAliasItCalls() {
+		var environment = Map.of("ANTHROPIC_API_KEY", "anthropic-key", "GEMINI_API_KEY", "gemini-key");
+
+		assertThat(ChatEvalConfiguration.providerKeys(CONFIG, List.of("chat-anthropic", "embedding"), environment::get))
+				.containsExactly(entry("ANTHROPIC_API_KEY", "anthropic-key"), entry("GEMINI_API_KEY", "gemini-key"));
+	}
+
+	@Test
+	void aMissingKeyOfAnotherAliasThanTheChatsFailsTheRunNamingTheKeyAndTheAlias() {
+		var environment = Map.of("ANTHROPIC_API_KEY", "anthropic-key");
+
+		assertThatIllegalStateException()
+				.isThrownBy(() -> ChatEvalConfiguration.providerKeys(CONFIG, List.of("chat-anthropic", "embedding"),
+						environment::get))
+				.withMessageContaining("GEMINI_API_KEY")
+				.withMessageContaining("embedding");
 	}
 
 	@Test

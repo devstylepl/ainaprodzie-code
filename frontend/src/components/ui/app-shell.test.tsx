@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
@@ -19,6 +19,24 @@ const SESSION = {
 
 const UNAUTHENTICATED = () =>
   jsonResponse({ type: 'https://retrofit.app/problems/auth/unauthenticated', status: 401 }, 401)
+
+// jsdom matches no media query, so the shell renders its narrow header unless a
+// test widens the window: every query then matches, as from `xl` up.
+function wideWindow() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: true,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  }))
+}
+
+const openAccountMenu = async () =>
+  userEvent.click(await screen.findByRole('button', { name: 'Account: Jane Doe' }))
 
 function LocationProbe() {
   return <p data-testid="location">{useLocation().pathname}</p>
@@ -50,7 +68,8 @@ describe('AppShell', () => {
     await i18n.changeLanguage('en')
   })
 
-  it('shows the user and logs out to /login', async () => {
+  it('shows the user in the header of a wide window and logs out to /login', async () => {
+    wideWindow()
     let signedIn = true
     const calls = stubFetch([
       [
@@ -66,7 +85,7 @@ describe('AppShell', () => {
     renderRoutes(ROUTES, '/')
 
     expect(await screen.findByText('Jane Doe')).toBeTruthy()
-    expect(screen.getByText('Support')).toBeTruthy()
+    expect(screen.getByText('Support staff')).toBeTruthy()
     expect(screen.getByText('jane@example.com')).toBeTruthy()
 
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
@@ -105,6 +124,7 @@ describe('AppShell', () => {
 
     renderRoutes(ROUTES, '/')
 
+    await openAccountMenu()
     await userEvent.click(await screen.findByRole('button', { name: 'Polski' }))
 
     expect(screen.getByRole('button', { name: 'Wyloguj się' })).toBeTruthy()
@@ -121,6 +141,35 @@ describe('AppShell', () => {
     expect(screen.getByRole('button', { name: 'Wyloguj się' })).toBeTruthy()
     expect(i18n.resolvedLanguage).toBe('pl')
     expect(document.documentElement.lang).toBe('pl')
+  })
+
+  it('opens who is signed in, the language and Sign out from the account menu', async () => {
+    let signedIn = true
+    stubFetch([
+      [
+        '/api/auth/logout',
+        () => {
+          signedIn = false
+          return new Response(null, { status: 204 })
+        },
+      ],
+      ['/api/auth/session', () => (signedIn ? jsonResponse(SESSION) : UNAUTHENTICATED())],
+    ])
+
+    renderRoutes(ROUTES, '/')
+
+    expect(await screen.findByRole('button', { name: 'Account: Jane Doe' })).toBeTruthy()
+    expect(screen.queryByText('jane@example.com')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
+
+    await openAccountMenu()
+
+    const menu = await screen.findByRole('dialog', { name: /Jane Doe/ })
+    expect(within(menu).getByText('jane@example.com')).toBeTruthy()
+    expect(within(menu).getByRole('group', { name: 'Language' })).toBeTruthy()
+    await userEvent.click(within(menu).getByRole('button', { name: 'Sign out' }))
+
+    expect((await screen.findByTestId('location')).textContent).toBe('/login')
   })
 
   it('shows the support user their team under the email line', async () => {
@@ -148,6 +197,7 @@ describe('AppShell', () => {
 
     renderRoutes(ROUTES, '/')
 
+    await openAccountMenu()
     expect(await screen.findByText('Team: Billing')).toBeTruthy()
     expect(screen.getByText('jane@example.com')).toBeTruthy()
   })
@@ -165,7 +215,74 @@ describe('AppShell', () => {
     expect(await screen.findByText('retrofit · API 0.0.1-SNAPSHOT')).toBeTruthy()
   })
 
+  it('names the current section in its navigation', async () => {
+    stubFetch([['/api/auth/session', () => jsonResponse(SESSION)]])
+
+    renderRoutes(ROUTES, '/')
+
+    const navigation = await screen.findByRole('navigation', { name: 'Main navigation' })
+    const tickets = within(navigation).getByRole('link', { name: 'Tickets' })
+    const knowledge = within(navigation).getByRole('link', { name: 'Knowledge base' })
+    expect(tickets.getAttribute('href')).toBe('/')
+    expect(tickets.getAttribute('aria-current')).toBe('page')
+    expect(knowledge.getAttribute('href')).toBe('/knowledge')
+    expect(knowledge.getAttribute('aria-current')).toBeNull()
+  })
+
+  it('says why a failed sign-out kept the user signed in', async () => {
+    wideWindow()
+    stubFetch([
+      ['/api/auth/logout', () => jsonResponse({ title: 'Boom', status: 500 }, 500)],
+      ['/api/auth/session', () => jsonResponse(SESSION)],
+    ])
+
+    renderRoutes(ROUTES, '/')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+
+    expect((await within(screen.getByRole('banner')).findByRole('alert')).textContent).toBe(
+      'Something went wrong. Please try again.',
+    )
+    expect(screen.getByRole('button', { name: 'Sign out' }).hasAttribute('disabled')).toBe(false)
+  })
+
+  it('closes the chat covering the page when the header opens another page', async () => {
+    stubFetch([['/api/auth/session', () => jsonResponse(SESSION)]])
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const routes = [
+      {
+        path: '/',
+        element: (
+          <SessionGate>
+            <AppShell />
+          </SessionGate>
+        ),
+        children: [
+          { index: true, element: <p>Ticket list</p> },
+          { path: 'knowledge', element: <p>Knowledge page</p> },
+        ],
+      },
+    ]
+    render(
+      <Provider>
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/'] })} />
+        </QueryClientProvider>
+      </Provider>,
+    )
+
+    const toggle = await screen.findByRole('button', { name: 'Chat' })
+    await userEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+
+    await userEvent.click(screen.getByRole('link', { name: 'Knowledge base' }))
+
+    expect(await screen.findByText('Knowledge page')).toBeTruthy()
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  })
+
   it('drops every cached query on logout so the next account starts from nothing', async () => {
+    wideWindow()
     let signedIn = true
     stubFetch([
       [
@@ -193,7 +310,8 @@ describe('AppShell', () => {
     await waitFor(() => expect(queryClient.getQueryCache().getAll()).toEqual([]))
   })
 
-  it('shows the Settings link to support staff only, latched on /settings', async () => {
+  it('shows support staff the Settings link in a wide header, latched on /settings', async () => {
+    wideWindow()
     stubFetch([['/api/auth/session', () => jsonResponse(SESSION)]])
     const router = renderRoutes(ROUTES, '/')
 
@@ -210,11 +328,41 @@ describe('AppShell', () => {
     )
   })
 
-  it('shows a customer no Settings link', async () => {
+  it('opens the settings from the account menu and closes the menu', async () => {
+    stubFetch([['/api/auth/session', () => jsonResponse(SESSION)]])
+    const router = renderRoutes(ROUTES, '/')
+
+    await openAccountMenu()
+    const menu = await screen.findByRole('dialog', { name: /Jane Doe/ })
+    await userEvent.click(within(menu).getByRole('link', { name: 'Settings' }))
+
+    expect(router.state.location.pathname).toBe('/settings')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Jane Doe/ })).toBeNull())
+    await openAccountMenu()
+    expect(
+      within(await screen.findByRole('dialog', { name: /Jane Doe/ }))
+        .getByRole('link', { name: 'Settings' })
+        .getAttribute('aria-current'),
+    ).toBe('page')
+  })
+
+  it('shows a customer no Settings link, in the header or the account menu', async () => {
+    const customer = { ...SESSION, roles: ['USER'] }
+    stubFetch([['/api/auth/session', () => jsonResponse(customer)]])
+
+    renderRoutes(ROUTES, '/')
+    await openAccountMenu()
+    await screen.findByRole('dialog', { name: /Jane Doe/ })
+
+    expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull()
+  })
+
+  it('shows a customer no Settings link in a wide header', async () => {
+    wideWindow()
     stubFetch([['/api/auth/session', () => jsonResponse({ ...SESSION, roles: ['USER'] })]])
 
     renderRoutes(ROUTES, '/')
-    await screen.findByText('Jane Doe')
+    await screen.findByRole('button', { name: 'Sign out' })
 
     expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull()
   })

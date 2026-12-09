@@ -153,12 +153,13 @@ abstract class ChatEvalSupport {
 	@AfterEach
 	void recordWhatTheCaseSpent() {
 		reporter().spend(modelRequests.spend(Duration.ofNanos(System.nanoTime() - caseStarted))
-				.withTurnCost(turnCost()));
+				.withTurnCost(turnCost(tracerProvider, exported)));
 	}
 
-	/// What the case's turns cost in US dollars, the sum the turn budget counts (chat ADR 0023): read from the turns'
-	/// spans as they leave the app, so the judge's calls, which have no turn, are not in it.
-	private BigDecimal turnCost() {
+	/// What the turns asked since `exported` was reset cost in US dollars, the sum the turn budget counts (chat ADR
+	/// 0023): read from the turns' spans as they leave the app, so the judge's calls, which have no turn, are not in
+	/// it.
+	static BigDecimal turnCost(SdkTracerProvider tracerProvider, InMemorySpanExporter exported) {
 		tracerProvider.forceFlush().join(10, TimeUnit.SECONDS);
 		return exported.getFinishedSpanItems().stream()
 				.map(span -> span.getAttributes().get(TURN_COST))

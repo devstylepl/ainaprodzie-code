@@ -2,11 +2,13 @@ package app.retrofit.chat;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import app.retrofit.personaldata.PersonalDataMasker;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.sdk.common.CompletableResultCode;
@@ -72,16 +74,17 @@ final class MaskingSpanExporter implements SpanExporter {
 	}
 
 	private Attributes maskedTexts(Attributes attributes, Failures failures) {
-		if (TraceText.KEYS.stream().noneMatch(key -> attributes.get(key) != null)) {
+		var texts = new LinkedHashMap<String, String>();
+		attributes.forEach((key, value) -> {
+			if (value instanceof String text && TraceText.isText(key)) {
+				texts.put(key.getKey(), text);
+			}
+		});
+		if (texts.isEmpty()) {
 			return attributes;
 		}
 		var builder = attributes.toBuilder();
-		for (var key : TraceText.KEYS) {
-			var text = attributes.get(key);
-			if (text != null) {
-				builder.put(key, masked(text, failures));
-			}
-		}
+		texts.forEach((key, text) -> builder.put(AttributeKey.stringKey(key), masked(text, failures)));
 		return builder.build();
 	}
 

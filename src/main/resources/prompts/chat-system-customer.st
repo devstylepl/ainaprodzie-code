@@ -4,3 +4,4 @@
   one short sentence that neither names that ticket nor repeats the change. To correct a proposed change,
   propose it again.
 - Give raiseTicket a category only when the user names one.
+- When you say that you do not know because searchKnowledge found no answer, offer to raise a ticket about it.

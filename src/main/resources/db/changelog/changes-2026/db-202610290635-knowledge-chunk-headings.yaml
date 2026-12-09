@@ -1,0 +1,24 @@
+databaseChangeLog:
+  - changeSet:
+      id: db-202610290635-knowledge-chunk-headings
+      author: retrofit
+      context: schema
+      comment: >-
+        A chunk's heading path becomes the list of its headings, outermost first and empty for an article's
+        introduction and a ticket, so a heading whose text contains " > " stays one heading. The import wrote the path
+        joined with " > ", which the conversion splits back, wrongly for such a heading; the content hash covers the
+        headings differently now, so the next import replaces every article's chunks from its file.
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE knowledge_chunk RENAME COLUMN section TO headings;
+              ALTER TABLE knowledge_chunk
+                  ALTER COLUMN headings TYPE text[] USING coalesce(string_to_array(headings, ' > '), '{}'),
+                  ALTER COLUMN headings SET NOT NULL;
+      rollback:
+        - sql:
+            sql: |
+              ALTER TABLE knowledge_chunk
+                  ALTER COLUMN headings DROP NOT NULL,
+                  ALTER COLUMN headings TYPE text USING nullif(array_to_string(headings, ' > '), '');
+              ALTER TABLE knowledge_chunk RENAME COLUMN headings TO section;

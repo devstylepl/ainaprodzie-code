@@ -1,0 +1,50 @@
+databaseChangeLog:
+  - changeSet:
+      id: db-202610261535-knowledge-chunk
+      author: retrofit
+      context: schema
+      comment: >-
+        A chunk of an article or of a resolved ticket, with its embedding (knowledge ADR 0002). The import replaces a
+        source's chunks when its content hash changes. Visibility and organization are columns the search filters on
+        before the ranking; organization_id is set exactly for ORGANIZATION, and a chunk is derived data that goes with
+        its organization (the demo data reset deletes organizations). The vector has the 768 dimensions of the
+        LiteLLM alias embedding, and embedding_model names the model that made it (knowledge ADR 0004).
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE knowledge_chunk (
+                  id uuid PRIMARY KEY,
+                  source_kind text NOT NULL
+                      CONSTRAINT knowledge_chunk_source_kind_check CHECK (source_kind IN ('ARTICLE','TICKET')),
+                  source_id text NOT NULL,
+                  ordinal integer NOT NULL
+                      CONSTRAINT knowledge_chunk_ordinal_check CHECK (ordinal >= 0),
+                  content_hash text NOT NULL,
+                  visibility text NOT NULL
+                      CONSTRAINT knowledge_chunk_visibility_check
+                      CHECK (visibility IN ('PUBLIC','INTERNAL','ORGANIZATION')),
+                  organization_id uuid NULL
+                      CONSTRAINT knowledge_chunk_organization_fk REFERENCES organization (id) ON DELETE CASCADE,
+                  superseded boolean NOT NULL,
+                  title text NOT NULL,
+                  section text NULL,
+                  collection text NULL,
+                  updated_on date NOT NULL,
+                  text text NOT NULL,
+                  embedded_text text NOT NULL,
+                  embedding_model text NOT NULL,
+                  embedding vector(768) NOT NULL,
+                  created_at timestamptz NOT NULL,
+                  updated_at timestamptz NOT NULL,
+                  CONSTRAINT knowledge_chunk_source_ordinal_ux UNIQUE (source_kind, source_id, ordinal),
+                  CONSTRAINT knowledge_chunk_organization_check
+                      CHECK ((visibility = 'ORGANIZATION') = (organization_id IS NOT NULL)),
+                  CONSTRAINT knowledge_chunk_article_collection_check
+                      CHECK (source_kind <> 'ARTICLE' OR collection IS NOT NULL)
+              );
+
+              CREATE INDEX knowledge_chunk_organization_ix ON knowledge_chunk (organization_id);
+              CREATE INDEX knowledge_chunk_embedding_ix ON knowledge_chunk USING hnsw (embedding vector_cosine_ops);
+      rollback:
+        - sql:
+            sql: DROP TABLE knowledge_chunk;

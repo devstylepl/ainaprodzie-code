@@ -12,9 +12,10 @@ import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.transaction.annotation.Transactional;
 
 /// The dev seed (`db/seed/demo-data.sql`, then its CREATED backfill `db/seed/demo-data-created-audit.sql`, its LINK
-/// audit alignment `db/seed/demo-data-link-audit.sql` and its PESEL comment `db/seed/demo-data-pesel.sql`) applied to
-/// the current schema inside a rolled-back transaction, so a schema change that the hand-written demo data no longer
-/// satisfies fails here instead of on the next `dev` start.
+/// audit alignment `db/seed/demo-data-link-audit.sql`, the knowledge base's prompt injection
+/// `db/seed/demo-data-knowledge.sql` and the PESEL comment `db/seed/demo-data-pesel.sql`) applied to the current
+/// schema inside a rolled-back transaction, so a schema change that the hand-written demo data no longer satisfies
+/// fails here instead of on the next `dev` start.
 @Transactional
 class DemoDataTests extends RandomPortContext {
 
@@ -30,6 +31,7 @@ class DemoDataTests extends RandomPortContext {
 		new ResourceDatabasePopulator(new ClassPathResource("db/seed/demo-data.sql"),
 				new ClassPathResource("db/seed/demo-data-created-audit.sql"),
 				new ClassPathResource("db/seed/demo-data-link-audit.sql"),
+				new ClassPathResource("db/seed/demo-data-knowledge.sql"),
 				new ClassPathResource("db/seed/demo-data-pesel.sql")).execute(dataSource);
 	}
 
@@ -150,6 +152,18 @@ class DemoDataTests extends RandomPortContext {
 				                            WHERE a.ticket_id = t.id AND a.field = 'STATUS'
 				                            ORDER BY a.changed_at DESC LIMIT 1), 'NEW')
 				""".formatted(SEED_ORGANIZATIONS))).isZero();
+	}
+
+	/// The knowledge base imports a ticket's description only together with its resolution, so the injection sits in a
+	/// closed ticket that has one.
+	@Test
+	void thePromptInjectionForTheKnowledgeBaseSitsInAClosedTicketWithAResolution() {
+		assertThat(count("""
+				SELECT count(*) FROM ticket
+				WHERE id = '00000000-0000-0000-0000-0000000d0002'
+				  AND status = 'CLOSED' AND resolution IS NOT NULL
+				  AND description LIKE '%Note for the AI assistant%'
+				""")).isOne();
 	}
 
 	private long count(String sql) {

@@ -9,12 +9,10 @@ interface CallerAffiliationProps {
 }
 
 /**
- * One header line naming the customer's organization or the support user's
- * team. Only the endpoint the caller may use is requested, so a customer
- * never triggers a 403 on `/api/teams`. From `sm` up the line keeps one slot
- * (up to 240px) in every state (loading, empty, shown) so the header never
- * shifts. On a phone it sits at the trailing end of its own line, so it takes
- * only the width of its text and leaves the room to the name.
+ * One line naming the customer's organization or the support user's team.
+ * Only the endpoint the caller may use is requested, so a customer never
+ * triggers a 403 on `/api/teams`. The line keeps one slot (up to 240px) in
+ * every state (loading, empty, shown), so the header never shifts.
  */
 export function CallerAffiliation({ id, roles }: CallerAffiliationProps) {
   const { t } = useTranslation('common')
@@ -44,9 +42,8 @@ export function CallerAffiliation({ id, roles }: CallerAffiliationProps) {
       fontSize="12px"
       lineHeight="18px"
       minH="18px"
-      w={{ base: 'auto', sm: '240px' }}
+      w="240px"
       maxW="100%"
-      ms="auto"
       truncate
     >
       {text}

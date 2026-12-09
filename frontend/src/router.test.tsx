@@ -34,7 +34,7 @@ describe('router', () => {
     renderAt('/nope')
 
     expect(await screen.findByText('Page not found')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
+    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Back to home' })).toBeTruthy()
   })
 

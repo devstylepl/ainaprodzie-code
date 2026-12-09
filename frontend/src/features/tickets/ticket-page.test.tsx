@@ -440,6 +440,23 @@ describe('TicketPage', () => {
     expect(calls.some((call) => call.method === 'POST')).toBe(false)
   })
 
+  it('offers support staff, and not a customer, a knowledge base search for the ticket', async () => {
+    renderAs('SUPPORT', [ticketDetails()])
+    await openTicket()
+
+    expect(
+      (
+        await screen.findByRole('link', { name: 'Find similar in the knowledge base' })
+      ).getAttribute('href'),
+    ).toBe('/knowledge?query=Export+does+not+work')
+
+    cleanup()
+    vi.unstubAllGlobals()
+    renderAs('USER', [ticketDetails()])
+    await openTicket()
+    expect(screen.queryByRole('link', { name: 'Find similar in the knowledge base' })).toBeNull()
+  })
+
   it('keeps the status chip and offers no Reply to support staff, nor to a customer support owes an answer', async () => {
     const awaitsCustomer = ticketDetails({
       summary: ticketSummary({ status: 'WAITING_FOR_CUSTOMER' }),

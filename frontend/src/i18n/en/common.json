@@ -31,13 +31,16 @@
     "body": "Retrofit shows what it last loaded, and anything you send goes out once the connection is back."
   },
   "shell": {
+    "account": "Account: {{name}}",
     "logout": "Sign out",
+    "signedInAs": "Signed in as",
+    "navigation": "Main navigation",
     "skipToContent": "Skip to main content",
     "organization": "Organization: {{name}}",
     "team": "Team: {{name}}",
     "roles": {
-      "USER": "User",
-      "SUPPORT": "Support"
+      "USER": "Customer",
+      "SUPPORT": "Support staff"
     },
     "service": "{{service}} · API {{version}}"
   },

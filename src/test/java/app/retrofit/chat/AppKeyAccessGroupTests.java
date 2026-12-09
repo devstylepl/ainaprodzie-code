@@ -1,9 +1,9 @@
 package app.retrofit.chat;
 
-import static app.retrofit.chat.LiteLlmConfig.APP_GROUP;
-import static app.retrofit.chat.LiteLlmConfig.alias;
-import static app.retrofit.chat.LiteLlmConfig.groups;
-import static app.retrofit.chat.LiteLlmConfig.models;
+import static app.retrofit.personaldata.LiteLlmConfig.APP_GROUP;
+import static app.retrofit.personaldata.LiteLlmConfig.alias;
+import static app.retrofit.personaldata.LiteLlmConfig.groups;
+import static app.retrofit.personaldata.LiteLlmConfig.models;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;

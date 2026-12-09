@@ -43,7 +43,8 @@ class OpenApiExportTests extends RandomPortContext {
 		assertThat(nested(apiDoc, "paths")).as("an export that wrote nothing must not pass silently")
 				.containsKeys("/api/meta", "/api/auth/login", "/api/auth/logout", "/api/auth/session",
 						"/api/auth/language", "/api/tickets", "/api/tickets/{reference}", "/api/organizations",
-						"/api/organizations/{id}", "/api/teams");
+						"/api/organizations/{id}", "/api/teams", "/api/knowledge/search",
+						"/api/knowledge/articles/{id}");
 	}
 
 	@Test

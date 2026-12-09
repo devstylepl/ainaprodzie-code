@@ -19,7 +19,9 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 
 import app.retrofit.auth.Role;
-import app.retrofit.chat.ChatTracingTestConfiguration.StubPersonalDataMasker;
+import app.retrofit.knowledge.TestKnowledge;
+import app.retrofit.knowledge.Visibility;
+import app.retrofit.personaldata.StubPersonalDataMasker;
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
 import io.opentelemetry.sdk.trace.data.SpanData;
@@ -48,6 +50,9 @@ class ChatTracingTests extends ChatServerContext {
 	PromptVariants variants;
 
 	@Autowired
+	TestKnowledge knowledge;
+
+	@Autowired
 	ChatSettingStore settings;
 
 	@BeforeEach
@@ -59,8 +64,8 @@ class ChatTracingTests extends ChatServerContext {
 
 	@AfterEach
 	void restoreTheMasker() {
-		masker.failing(false);
-		masker.masking(null);
+		masker.reset();
+		knowledge.clear();
 	}
 
 	@Test
@@ -172,6 +177,51 @@ class ChatTracingTests extends ChatServerContext {
 		assertThat(spans).extracting(SpanData::getTraceId).containsOnly(confirmation.getTraceId());
 	}
 
+	/// The search of the knowledge base is OpenInference's RETRIEVER span under its tool call, with the query and each
+	/// chunk's id, distance and text, the texts masked like every other (knowledge ADR 0005).
+	@Test
+	void aKnowledgeSearchIsARetrieverSpanUnderItsToolCallWithTheQueryAndTheChunksMasked() {
+		var personalData = "Kowalski";
+		var query = "plan of " + personalData;
+		var session = login(users.create(Role.USER));
+		// The knowledge base embeds the query as the masker leaves it.
+		knowledge.query("plan of " + StubPersonalDataMasker.MASKED);
+		var chunkId = knowledge.article("plans-" + UUID.randomUUID(), new Visibility.Public(), "Plans", "Owners",
+				"Ask " + personalData + " to change the plan.", 0);
+		masker.masking(personalData);
+		model.script(toolCall("searchKnowledge", "{\"query\":\"" + query + "\"}"), answer("Ask the owner [1]."));
+
+		var reply = ask(session, "Who changes the plan?");
+
+		assertThat(reply.names()).last().isEqualTo("done");
+		var spans = questionTrace();
+		var toolCall = spans.stream().filter(span -> "execute_tool".equals(operation(span))).findFirst().orElseThrow();
+		var retriever = spans.stream().filter(span -> "RETRIEVER".equals(text(span, "openinference.span.kind")))
+				.findFirst().orElseThrow();
+		assertThat(retriever.getParentSpanId()).isEqualTo(toolCall.getSpanId());
+		assertThat(text(retriever, "input.value")).isEqualTo("plan of " + StubPersonalDataMasker.MASKED);
+		assertThat(text(retriever, "retrieval.documents.0.document.id")).isEqualTo(chunkId.toString());
+		assertThat(Double.parseDouble(text(retriever, "retrieval.documents.0.document.score"))).isBetween(0.0, 0.01);
+		assertThat(text(retriever, "retrieval.documents.0.document.content"))
+				.isEqualTo("Ask " + StubPersonalDataMasker.MASKED + " to change the plan.");
+		assertThat(json(retriever, "retrieval.documents.0.document.metadata").get("title").asString())
+				.isEqualTo("Plans");
+		assertThat(text(retriever, "session.id")).isNotBlank();
+	}
+
+	@Test
+	void aBlankKnowledgeQueryIsNoRetrieverSpan() {
+		var session = login(users.create(Role.USER));
+		model.script(toolCall("searchKnowledge", "{\"query\":\"\"}"), answer("Could you say more?"));
+
+		var reply = ask(session, "Who changes the plan?");
+
+		assertThat(reply.names()).last().isEqualTo("done");
+		var spans = questionTrace();
+		assertThat(spans).filteredOn(span -> "execute_tool".equals(operation(span))).hasSize(1);
+		assertThat(spans).noneMatch(span -> "RETRIEVER".equals(text(span, "openinference.span.kind")));
+	}
+
 	/// Without Presidio in the app, its spans leave with the texts as they are, and a masker that would fail withholds
 	/// nothing (chat ADR 0018).
 	@Test
@@ -205,7 +255,7 @@ class ChatTracingTests extends ChatServerContext {
 		assertThat(reply.text()).isEqualTo(ANSWER);
 		var spans = questionTrace();
 		var withTexts = spans.stream().filter(span -> operation(span) != null && span.getAttributes()
-				.asMap().keySet().stream().anyMatch(TraceText.KEYS::contains)).toList();
+				.asMap().keySet().stream().anyMatch(TraceText::isText)).toList();
 		assertThat(withTexts).hasSize(3);
 		for (var span : withTexts) {
 			for (var key : TraceText.KEYS) {

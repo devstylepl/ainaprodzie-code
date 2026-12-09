@@ -184,6 +184,40 @@ export interface paths {
         patch: operations["change"];
         trace?: never;
     };
+    "/api/knowledge/articles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One article the signed-in user may read */
+        get: operations["getArticle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/knowledge/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The chunks nearest to a query that the signed-in user may read, nearest first: at most five, and none when nothing is close enough */
+        get: operations["searchKnowledge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/meta": {
         parameters: {
             query?: never;
@@ -384,6 +418,12 @@ export interface components {
             /** @description An internal note, visible to support staff only; false when absent */
             internal?: boolean;
         };
+        ArticleSection: {
+            /** @description The headings above the section, outermost first, such as ["Changing the plan", "Downgrading"]; empty for the introduction */
+            headings: string[];
+            /** @description In Markdown */
+            text: string;
+        };
         ChatConfirmationEvent: {
             action: components["schemas"]["ProposedAction"];
             /**
@@ -417,7 +457,7 @@ export interface components {
              */
             type: "error";
         };
-        ChatEvent: components["schemas"]["ChatReasoningEvent"] | components["schemas"]["ChatToolCallStartedEvent"] | components["schemas"]["ChatToolCallEvent"] | components["schemas"]["ChatTicketsEvent"] | components["schemas"]["ChatTokenEvent"] | components["schemas"]["ChatDoneEvent"] | components["schemas"]["ChatErrorEvent"] | components["schemas"]["ChatTicketChangedEvent"] | components["schemas"]["ChatConfirmationEvent"];
+        ChatEvent: components["schemas"]["ChatReasoningEvent"] | components["schemas"]["ChatToolCallStartedEvent"] | components["schemas"]["ChatToolCallEvent"] | components["schemas"]["ChatTicketsEvent"] | components["schemas"]["ChatSourcesEvent"] | components["schemas"]["ChatTokenEvent"] | components["schemas"]["ChatDoneEvent"] | components["schemas"]["ChatErrorEvent"] | components["schemas"]["ChatTicketChangedEvent"] | components["schemas"]["ChatConfirmationEvent"];
         ChatMessageRequest: {
             /**
              * @description The ticket open on the user's page when they asked, which "this ticket" in the question means; absent on any other page
@@ -459,6 +499,25 @@ export interface components {
             model?: string;
             presidioInApp?: boolean;
             reasoning?: string;
+        };
+        ChatSourcesEvent: {
+            /**
+             * Format: int32
+             * @description The number the answer cites the first source by; the others follow in order. Counts from 1 through the turn's searches
+             */
+            firstNumber: number;
+            /** @description Nearest first */
+            sources: components["schemas"]["KnowledgeResult"][];
+            /**
+             * Format: int32
+             * @description Counts from 0
+             */
+            toolCall: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "sources";
         };
         ChatTicketChangedEvent: {
             /** @example RET-1042 */
@@ -569,6 +628,57 @@ export interface components {
              * @description The organization's tickets waiting for customer: support staff await an answer
              */
             waitingForCustomer: number;
+        };
+        KnowledgeArticle: {
+            collection: string;
+            id: string;
+            /**
+             * Format: uuid
+             * @description Set exactly when the visibility is ORGANIZATION
+             */
+            organizationId: string | null;
+            /** @description In order; a long section comes as consecutive sections under one heading */
+            sections: components["schemas"]["ArticleSection"][];
+            title: string;
+            /** Format: date */
+            updatedOn: string;
+            /** @enum {string} */
+            visibility: "PUBLIC" | "INTERNAL" | "ORGANIZATION";
+        };
+        KnowledgeResult: {
+            /** Format: uuid */
+            chunkId: string;
+            /** @description null for a ticket */
+            collection: string | null;
+            /** @description The headings above an article's section, outermost first, such as ["Changing the plan", "Downgrading"]; empty for an article's introduction and a ticket */
+            headings: string[];
+            /** @enum {string} */
+            kind: "ARTICLE" | "TICKET";
+            /**
+             * @description CLOSE within the search's close distance of the query, LOOSE beyond it
+             * @enum {string}
+             */
+            match: "CLOSE" | "LOOSE";
+            /**
+             * Format: uuid
+             * @description Set exactly when the visibility is ORGANIZATION
+             */
+            organizationId: string | null;
+            /** @description A ticket's resolution, in Markdown; set exactly when the kind is TICKET */
+            resolution: string | null;
+            /**
+             * @description An article's id, or a ticket's reference number
+             * @example billing-and-plans
+             */
+            sourceId: string;
+            /** @description The chunk's text, in Markdown: a section of an article, a ticket's description */
+            text: string;
+            /** @description The article's title or the ticket's title */
+            title: string;
+            /** Format: date */
+            updatedOn: string;
+            /** @enum {string} */
+            visibility: "PUBLIC" | "INTERNAL" | "ORGANIZATION";
         };
         LanguageRequest: {
             /** @description en or pl */
@@ -1395,6 +1505,95 @@ export interface operations {
             };
             /** @description Problem type slug: validation (errors[].code field.required for a blank model, fallback or reasoning, model.unknown, fallback.unknown, reasoning.unknown) */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The article */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["KnowledgeArticle"];
+                };
+            };
+            /** @description Problem type slug: auth/unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Problem type slug: knowledge/article-not-found (identical body for an unknown id and for an article the user may not read) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    searchKnowledge: {
+        parameters: {
+            query?: {
+                query?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The chunks, possibly none */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["KnowledgeResult"][];
+                };
+            };
+            /** @description Problem type slug: auth/unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Problem type slug: validation (errors[].code field.required or field.too-long: over 1000 characters) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Problem type slug: knowledge/unavailable (Presidio or the embedding model cannot be reached) */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

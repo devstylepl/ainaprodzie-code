@@ -6,9 +6,11 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 import org.junit.jupiter.api.Test;
 
+import app.retrofit.personaldata.PersonalDataMasker;
 import io.opentelemetry.sdk.common.CompletableResultCode;
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
@@ -24,7 +26,7 @@ class SwitchedSpanExporterTests {
 
 	@Test
 	void withPresidioInTheAppTheBatchLeavesMasked() {
-		var masked = new MaskingSpanExporter(exported, text -> "masked");
+		var masked = new MaskingSpanExporter(exported, masker(_ -> "masked"));
 
 		var result = new SwitchedSpanExporter(masked, exported,
 				() -> new ChatSettings(true, false, true, true, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF, false))
@@ -37,9 +39,9 @@ class SwitchedSpanExporterTests {
 
 	@Test
 	void withoutPresidioInTheAppTheBatchLeavesAsItIsWithoutCallingTheMasker() {
-		var masked = new MaskingSpanExporter(exported, text -> {
+		var masked = new MaskingSpanExporter(exported, masker(text -> {
 			throw new AssertionError("The masker was called for " + text);
-		});
+		}));
 
 		var result = new SwitchedSpanExporter(masked, exported,
 				() -> new ChatSettings(true, false, true, false, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF, false))
@@ -52,9 +54,9 @@ class SwitchedSpanExporterTests {
 
 	@Test
 	void withTheSwitchOffTheBatchIsDroppedAsASuccessWithoutCallingTheDelegate() {
-		var delegate = new MaskingSpanExporter(exported, text -> {
+		var delegate = new MaskingSpanExporter(exported, masker(text -> {
 			throw new AssertionError("The masker was called for " + text);
-		});
+		}));
 
 		var result = new SwitchedSpanExporter(delegate, exported,
 				() -> new ChatSettings(false, false, true, true, "chat-gemini", Fallback.AT_ONCE, ReasoningEffort.OFF, false))
@@ -104,6 +106,22 @@ class SwitchedSpanExporterTests {
 		gate.shutdown();
 
 		assertThat(calls).containsExactly("flush", "shutdown");
+	}
+
+	private static PersonalDataMasker masker(UnaryOperator<String> mask) {
+		return new PersonalDataMasker() {
+
+			@Override
+			public String mask(String text) {
+				return mask.apply(text);
+			}
+
+			@Override
+			public String version() {
+				return "test";
+			}
+
+		};
 	}
 
 	private static List<SpanData> spans(int count) {

@@ -15,6 +15,9 @@ const CONVERSATION_PATH = '/api/chat/conversations/{conversationId}' satisfies k
 /** The tickets one tool call returned, as the user reads them in the ticket list (chat ADR 0010). */
 export type ToolTickets = components['schemas']['ChatTicketsEvent']
 
+/** The sources one search of the knowledge base found, as the knowledge pages show them (knowledge ADR 0005). */
+export type ToolSources = components['schemas']['ChatSourcesEvent']
+
 /** A write a tool proposed, which waits for the user's decision on its card (chat ADR 0012). */
 export type Confirmation = components['schemas']['ChatConfirmationEvent']
 
@@ -42,6 +45,7 @@ interface TurnContent {
   /** The calls the model made, in the order of their `tool` events, then those it is still writing. */
   tools: Array<ToolCall | ToolStarted>
   tickets: ToolTickets[]
+  sources: ToolSources[]
   confirmations: Confirmation[]
   answer: string
   /** Only a turn whose model returned reasoning has one. */
@@ -83,6 +87,8 @@ function apply(turn: Turn, event: ChatEvent, now: number): Turn {
     }
     case 'tickets':
       return { ...settled, tickets: [...settled.tickets, event] }
+    case 'sources':
+      return { ...settled, sources: [...settled.sources, event] }
     case 'token':
       return { ...settled, answer: settled.answer + event.text }
     case 'done':
@@ -156,6 +162,7 @@ export function useChatStream() {
         openTicket,
         tools: [],
         tickets: [],
+        sources: [],
         confirmations: [],
         answer: '',
         status: 'streaming',

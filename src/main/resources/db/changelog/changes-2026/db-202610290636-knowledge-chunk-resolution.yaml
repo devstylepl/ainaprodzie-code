@@ -1,0 +1,28 @@
+databaseChangeLog:
+  - changeSet:
+      id: db-202610290636-knowledge-chunk-resolution
+      author: retrofit
+      context: schema
+      comment: >-
+        A ticket's chunk keeps its resolution apart from its description, which stays in text. The import wrote both
+        into text, the description, a blank line and "Resolution: " then the resolution, which the conversion splits at
+        the last such line; the next import replaces every ticket's chunk from the ticket, as its content hash changed.
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE knowledge_chunk ADD COLUMN resolution text NULL;
+              UPDATE knowledge_chunk
+              SET text = parts[1], resolution = parts[2]
+              FROM (SELECT id, regexp_match(text, E'^(.*)\n\nResolution: (.*)$') AS parts
+                    FROM knowledge_chunk
+                    WHERE source_kind = 'TICKET') AS ticket
+              WHERE knowledge_chunk.id = ticket.id AND parts IS NOT NULL;
+              UPDATE knowledge_chunk SET resolution = '' WHERE source_kind = 'TICKET' AND resolution IS NULL;
+              ALTER TABLE knowledge_chunk
+                  ADD CONSTRAINT knowledge_chunk_ticket_resolution_check
+                  CHECK ((source_kind = 'TICKET') = (resolution IS NOT NULL));
+      rollback:
+        - sql:
+            sql: |
+              UPDATE knowledge_chunk SET text = text || E'\n\nResolution: ' || resolution WHERE source_kind = 'TICKET';
+              ALTER TABLE knowledge_chunk DROP COLUMN resolution;

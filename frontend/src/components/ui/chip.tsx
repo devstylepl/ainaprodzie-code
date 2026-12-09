@@ -13,20 +13,32 @@ const TONES: Record<ChipTone, { bg: string; color: string; borderColor: string }
   danger: { bg: 'red.solid', color: 'red.contrast', borderColor: 'red.solid' },
 }
 
+/** What only support staff may read: the internal note's amber paper under its dashed amber edge. */
+const DASHED = { bg: 'amber.subtle', color: 'amber.fg', borderColor: 'amber.border' }
+
 /**
  * A stamp beside a name or in a table cell: a role, a status, an internal-note marker.
- * Mono capitals on an ink line, so it carries its own fill onto any surface.
+ * Mono capitals on an ink line, so it carries its own fill onto any surface. A
+ * `dashed` stamp marks what only support staff may read, drawn as an internal note is.
  * It never wraps unless `wrap` allows it, for a stamp that must fit a lane narrower than its words.
  */
-export function Chip(props: { tone?: ChipTone; children: ReactNode; wrap?: boolean }) {
+export function Chip(props: {
+  tone?: ChipTone
+  dashed?: boolean
+  children: ReactNode
+  wrap?: boolean
+}) {
   const tone = props.tone ?? 'neutral'
+  const dashed = props.dashed === true
   return (
     <Text
       as="span"
       data-tone={tone}
+      data-dashed={dashed || undefined}
       display="inline-block"
-      {...TONES[tone]}
+      {...(dashed ? DASHED : TONES[tone])}
       borderWidth="ink"
+      borderStyle={dashed ? 'dashed' : 'solid'}
       borderRadius="stamp"
       px="6px"
       fontFamily="mono"

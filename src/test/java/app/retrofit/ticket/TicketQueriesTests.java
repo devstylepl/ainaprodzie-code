@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.assertj.core.api.Assertions.tuple;
 
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -617,6 +618,33 @@ class TicketQueriesTests extends RandomPortContext {
 
 		assertThat(asAuthor).contains(expected);
 		assertThat(lockedForSupport).contains(expected);
+	}
+
+	@Test
+	void resolvedTicketsAreEveryOrganizationsResolvedAndClosedTicketsWithAResolution() {
+		var acme = fixtures.organization();
+		var globex = fixtures.organization();
+		var updatedAt = Instant.parse("2026-10-20T08:30:00Z");
+		var resolved = fixtures.ticket(fixtures.customer(acme)).title("Charged twice").description("Two invoices.")
+				.status("RESOLVED").resolution("Refunded.").insert();
+		jdbc.sql("UPDATE ticket SET updated_at = :updatedAt WHERE id = :id")
+				.param("updatedAt", Timestamp.from(updatedAt))
+				.param("id", resolved.id())
+				.update();
+		var closed = fixtures.ticket(fixtures.customer(globex)).closedAfter(Duration.ofMinutes(5))
+				.resolution("Answered.").insert();
+		var withdrawn = fixtures.ticket(fixtures.customer(acme)).closedAfter(Duration.ofMinutes(5)).insert();
+		var reopened = fixtures.ticket(fixtures.customer(acme)).status("IN_PROGRESS").resolution("Did not help.")
+				.insert();
+
+		var tickets = queries.resolvedTickets();
+
+		var references = tickets.stream().map(ResolvedTicket::reference).toList();
+		assertThat(references).contains(resolved.reference(), closed.reference())
+				.doesNotContain(withdrawn.reference(), reopened.reference());
+		assertThat(tickets).filteredOn(ticket -> ticket.reference().equals(resolved.reference())).singleElement()
+				.isEqualTo(new ResolvedTicket(resolved.reference(), acme, "Charged twice", "Two invoices.", "Refunded.",
+						updatedAt));
 	}
 
 	/// A ticket answered an hour after it was raised a day ago, then the public comments and internal notes in

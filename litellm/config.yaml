@@ -75,6 +75,30 @@ model_list:
       additional_drop_params: ['user']
     model_info:
       access_groups: ['app']
+  # The knowledge base's embeddings (knowledge ADR 0004). The vector column holds exactly 768 dimensions, so every
+  # entry of this alias must return 768. Another model is a new entry under the same alias, followed by a re-import.
+  - model_name: embedding
+    litellm_params:
+      model: gemini/gemini-embedding-2
+      api_key: os.environ/GEMINI_API_KEY
+      dimensions: 768
+      guardrails: ['personal-data']
+      additional_drop_params: ['user']
+    model_info:
+      access_groups: ['app']
+  # Without a Gemini key (Anthropic has no embedding model): a local multilingual model served by Ollama on the host
+  # (ollama pull embeddinggemma), 768 dimensions of its own. Comment out the entry above, as LiteLLM would spread the
+  # requests across both and mix their vectors. LiteLLM refuses the app's encoding_format for Ollama, so the entry
+  # drops it. The search's distances belong to the embedding model (knowledge ADR 0008 and 0011): start the app with
+  # EMBEDDING_MODEL=embeddinggemma KNOWLEDGE_MAX_DISTANCE=0.67 KNOWLEDGE_CLOSE_DISTANCE=0.55.
+  # - model_name: embedding
+  #   litellm_params:
+  #     model: ollama/embeddinggemma
+  #     api_base: http://host.docker.internal:11434
+  #     guardrails: ['personal-data']
+  #     additional_drop_params: ['user', 'encoding_format']
+  #   model_info:
+  #     access_groups: ['app']
   # The judge of the evaluations (chat ADR 0003), never called by the app: a stronger model than the one it grades,
   # chosen with JUDGE_MODEL. On a free Gemini key gemini-3.8-flash allows about 20 requests a day (README).
   - model_name: judge-gemini

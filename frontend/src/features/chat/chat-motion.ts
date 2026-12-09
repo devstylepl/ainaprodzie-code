@@ -67,3 +67,9 @@ export const caretBlink = {
   animation: `${blink} 1s steps(1) infinite`,
   _motionReduce: { animation: 'none' },
 }
+
+/** A source row taking or losing the mark of the citation that points at it; with reduced motion the mark switches at once. */
+export const markFade = {
+  transition: `background-color 400ms ${EASE_OUT}`,
+  '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+}

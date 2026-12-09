@@ -80,6 +80,48 @@ _Avoid_: Done, fixed
 The final status of a ticket, set by its customer or by support staff after resolution.
 _Avoid_: Archived, finished
 
+## Knowledge base
+
+**Knowledge base**:
+The articles and the resolutions of resolved and closed tickets that answers draw on.
+_Avoid_: KB, wiki, documentation
+
+**Article**:
+A text written by support staff, such as a page of product documentation, an FAQ or a support rule, with a title, a collection, an update date and a visibility.
+_Avoid_: Document, page, entry
+
+**Collection**:
+The kind of writing an article belongs to, such as Product documentation, FAQ or Support handbook.
+_Avoid_: Category, type, source
+
+**Visibility**:
+Who may read an article: everyone (public), support staff only (internal), or one organization's customers and support staff (organization).
+_Avoid_: Access level, permission, scope
+
+**Audience**:
+The readers a search of the knowledge base is made for: support staff, or the customers of one organization.
+_Avoid_: Viewer, reader, user
+
+**Source**:
+An article or a ticket's resolution that an answer draws on, shown beside the answer.
+_Avoid_: Reference, context
+
+**Close match**:
+A source a search found near enough to the question to be read as an answer to it.
+_Avoid_: Hit, relevant result
+
+**Loose match**:
+A source a search found near the question but not close to it: a lead to check, not an answer.
+_Avoid_: Weak match, low score, partial match
+
+**Citation**:
+The number in an answer's text, such as [2], that points at one of the answer's sources.
+_Avoid_: Footnote, reference
+
+**Superseded article**:
+An article that a newer article names as the one it replaces; while the newer article is in the knowledge base, answers no longer draw on the old one.
+_Avoid_: Outdated article, deprecated article, old version
+
 ## Service level
 
 **SLA**:

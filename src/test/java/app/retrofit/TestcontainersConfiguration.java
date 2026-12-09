@@ -9,8 +9,8 @@ import org.testcontainers.utility.DockerImageName;
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
 
-	/// Keep in sync with the image in compose.yaml.
-	static final String POSTGRES_IMAGE = "postgres:18";
+	/// PostgreSQL 18 with pgvector for the knowledge base. Keep in sync with the image in compose.yaml.
+	static final String POSTGRES_IMAGE = "pgvector/pgvector:0.8.7-pg18-trixie";
 
 	@Bean
 	@ServiceConnection

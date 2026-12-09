@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import {
   Box,
   Button,
@@ -21,6 +21,7 @@ import { REFERENCE_LINK_STYLE } from '../tickets/reference-style.ts'
 import { CATEGORY_KEYS, label, STATUS_KEYS } from '../tickets/ticket-labels.ts'
 import { refusalMessage } from '../tickets/ticket-problems.ts'
 import { riseIn } from './chat-motion.ts'
+import { CHAT_INPUT_ID } from './chat-shortcut.ts'
 import { DrawnCheck } from './drawn-check.tsx'
 import { useProposedAction } from './proposals.ts'
 import type { Confirmation } from './use-chat-stream.ts'
@@ -96,6 +97,20 @@ export function ProposalCard(props: {
   // The choice being sent, so its button shows the spinner and the other one is only disabled.
   const sending = pending ? state.sending : undefined
   const receded = outcome !== undefined && outcome.type !== 'done'
+
+  // A card that arrives while the reader waits for it, in the empty question box or with focus
+  // nowhere, takes the focus, so Tab reaches the decision past the card's own ticket link rather
+  // than through the conversation; a reader already typing the next question keeps the box. Ctrl+K
+  // brings the focus back to it.
+  const arrivedWaiting = useRef(outcome === undefined)
+  useEffect(() => {
+    const active = document.activeElement
+    const waiting =
+      active === null ||
+      active === document.body ||
+      (active instanceof HTMLTextAreaElement && active.id === CHAT_INPUT_ID && active.value === '')
+    if (arrivedWaiting.current && waiting) cardRef.current?.focus({ preventScroll: true })
+  }, [])
 
   // Whether focus is on one of the card's buttons: an outcome that arrives without a click
   // (replaced or expired) removes them, and focus then stays on the card rather than falling to the page.

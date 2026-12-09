@@ -17,7 +17,7 @@ A support-ticket web application for a fictional SaaS project management product
 ./mvnw spring-boot:run
 ```
 
-This uses the `dev` profile: it starts the `postgres:18` container, runs the Liquibase changelog including the dev seed, builds the SPA into the jar's static resources and serves everything at http://localhost:8080.
+This uses the `dev` profile: it starts the PostgreSQL 18 container (the `pgvector/pgvector` image, for the knowledge base's vectors), runs the Liquibase changelog including the dev seed, builds the SPA into the jar's static resources and serves everything at http://localhost:8080.
 
 ### The chat's model
 
@@ -79,6 +79,12 @@ The chat does not say which model answered. Phoenix does: a fallback shows as a 
 
 The answer of any other question is `chaos answered:` and the question. Under the first such answer of a conversation the provider says what it is and which words make it fail, so someone who chose `chat-chaos` without reading this learns it from the chat. A delay of 15 seconds or more outlasts LiteLLM's timeout; at exactly 15 the answer is written as LiteLLM gives up, so the log shows a 200 that LiteLLM dropped and retried. A question counts its attempts from 1 again when it is asked more than 5 seconds after its answer.
 
+The knowledge base embeds text through one more alias, `embedding`, which maps to `gemini/gemini-embedding-2` with 768 dimensions and the same `GEMINI_API_KEY`. Without a Gemini key (Anthropic has no embedding model), switch to the commented local entry below it, `embeddinggemma` from Ollama (`ollama pull embeddinggemma`), which has 768 dimensions too, and start the app with `EMBEDDING_MODEL=embeddinggemma KNOWLEDGE_MAX_DISTANCE=0.67 KNOWLEDGE_CLOSE_DISTANCE=0.55`. The search's two distances belong to the embedding model (knowledge ADR 0008 and 0011): at the defaults, which are Gemini's, the local model finds half of what it should. Each stored vector names the model that made it, so after a change of model the next import embeds the whole knowledge base again.
+
+### The knowledge base
+
+The knowledge base's articles are the Markdown files in `src/main/resources/knowledge/`, each with front matter (`id`, `title`, `collection`, `visibility`, `organization` for an organization's article, `updated`, and `supersedes` when it replaces another article). Together with the resolutions of resolved and closed tickets, they are imported in the background when the app starts and every 5 minutes after that (`KNOWLEDGE_IMPORT_INTERVAL`): a new or changed source is split into chunks, masked by Presidio and embedded, an unchanged one is skipped, and a removed article or a reopened ticket is deleted. Change or delete an article and restart the app to see the knowledge base follow; an article the import cannot read is skipped with a warning in the log. Without LiteLLM, its key or Presidio, the import logs it and tries again on its next run, and the app starts anyway.
+
 ### Reasoning
 
 **Reasoning** on the Settings page says whether a chat question asks the model to reason before it answers: Off, the default, sends the request as before, and Medium and High send `reasoning_effort` (chat ADR 0020). The choice is stored, holds for every user and applies from the next question. The chat shows the reasoning the model returns as a step under the question: "Thinking" over its latest lines while the model reasons, then "Thought for 4 s" with **Show reasoning**, which unfolds the whole text. Ask one question under each and compare the wait in the chat with LiteLLM's `litellm_request` span in Phoenix, which shows the `reasoning_effort`, the reasoning tokens among the completion tokens and the cost: on `chat-gemini` one question took 0.9 seconds and 93 completion tokens with Off and 3.5 seconds and 891 with Medium, 809 of them reasoning.
@@ -99,7 +105,7 @@ LiteLLM traces every model call to [Arize Phoenix](https://arize.com/docs/phoeni
 
 The app adds its own spans (the request, the chat client, the model and tool steps, with the prompt's version `retrofit.prompt.version` and the OpenInference kind Phoenix lists them by: `CHAIN`, `LLM` or `TOOL`) only while support staff turn on "App traces to Phoenix" on the Settings page (`/settings`, linked in the header for support staff). It is off on a fresh database, so a new setup shows LiteLLM's calls alone, one trace per model call, unless "Group LiteLLM calls per chat message" is on, which puts one chat message's calls into one trace, each call still a row of its own in Phoenix, since the app's spans never arrive; with app traces on, a question is one trace, and each of LiteLLM's calls sits under the app's model span that made it (chat ADR 0015). With app traces on, Phoenix counts each model call's tokens twice, on the app's model span and on LiteLLM's `litellm_request`; turning "App LLM traces to Phoenix" off on the Settings page makes the app's model span a plain step, so only LiteLLM's counts the tokens and cost (chat ADR 0016). It is on on a fresh database, to show the problem first. The change applies from the next question, and spans already batched leave or drop by the state at export time. The app sends the spans over OTLP to `OTLP_TRACES_URL` (`http://localhost:6006/v1/traces` in `dev`). Phoenix keeps them in its container, so a restart forgets them.
 
-The app's own masking, described in the next two paragraphs, runs only while support staff turn on "Mask personal data in the app" on the Settings page (chat ADR 0018). It is off on a fresh database: the model and LiteLLM then read questions and tool results as written, names included, LiteLLM's guardrail is the only layer that masks anything, and the app's spans leave unmasked.
+The chat's own masking, described in the next two paragraphs, runs only while support staff turn on "Mask personal data in the app" on the Settings page (chat ADR 0018); the knowledge base masks what it embeds whatever the switch says. It is off on a fresh database: the model and LiteLLM then read questions and tool results as written, names included, LiteLLM's guardrail is the only layer that masks anything, and the app's spans leave unmasked.
 
 The model reads the people the app knows as numbered placeholders, such as `<PERSON_1>`, which the user reads back as their names (chat ADR 0009). The app knows the people a tool result names in its own fields (a ticket's author and assignee, a comment's author, a change's actor) and every person the signed-in user may see: a customer sees the customers of their organization and all support staff, support staff see everyone. A person's full display name is their placeholder in the question and in every text of a tool result, also in a Polish case ("Bena Barkera" is Ben Barker). The app calls no Presidio for this, so a Presidio that does not answer ends a question at LiteLLM, whose guardrail fails closed, in both states of the switch. The names of people with no account, one part of a name alone, a name in another order ("Barker Ben") and a case form that changes the stem ("Grecie") reach the provider as written. E-mail addresses, phone numbers, IBANs and PESELs are the guardrail's: the chat shows its marker, such as `<EMAIL_ADDRESS>`, where the address stood, with the switch on and off.
 
@@ -125,7 +131,7 @@ RETROFIT_API_URL=http://localhost:8081 pnpm -C frontend dev --port 5174
 
 ### Demo data
 
-Seeded by Liquibase changesets with `context: dev`, so they exist only under the `dev` profile, never in tests or any other environment. The demo data lives in `src/main/resources/db/seed/demo-data.sql`: three organizations (Acme Corp, Globex and Initech, with first-response SLAs of 4, 8 and 24 hours), the support teams Identity, Projects and Billing, and fifty tickets, RET-1001 to RET-1050, with conversations, internal notes, links and audit history. Among them are similar problems with different resolutions, vague descriptions, SLA breaches, fictional personal data and prompt injection attempts. Later dev-only changesets complete it as features arrive, with the seed alignment files next to it (`demo-data-created-audit.sql`, `demo-data-link-audit.sql`) and the additions (`demo-data-pesel.sql`, a PESEL for the chat's personal-data masking).
+Seeded by Liquibase changesets with `context: dev`, so they exist only under the `dev` profile, never in tests or any other environment. The demo data lives in `src/main/resources/db/seed/demo-data.sql`: three organizations (Acme Corp, Globex and Initech, with first-response SLAs of 4, 8 and 24 hours), the support teams Identity, Projects and Billing, and fifty tickets, RET-1001 to RET-1050, with conversations, internal notes, links and audit history. Among them are similar problems with different resolutions, vague descriptions, SLA breaches, fictional personal data and prompt injection attempts. Later dev-only changesets complete it as features arrive, with the seed alignment files next to it (`demo-data-created-audit.sql`, `demo-data-link-audit.sql`) and the additions (`demo-data-knowledge.sql` with a prompt injection for the knowledge base, `demo-data-pesel.sql` with a PESEL for the chat's personal-data masking).
 
 Every account's password is `password`:
 
@@ -179,11 +185,27 @@ CHAT_MODEL=chat-local ./mvnw test -Peval          # another alias of litellm/con
 JUDGE_MODEL=judge-anthropic ./mvnw test -Peval    # Claude Sonnet as the judge; needs ANTHROPIC_API_KEY too
 ```
 
-The evaluations run on the alias named by `CHAT_MODEL` and need the key its entry in `litellm/config.yaml` reads (none for a local model). A missing key fails the run with a message naming it. They read the key from the shell, not from `.env`, which only Docker Compose reads: export it, or load `.env` into the shell first (`set -a; . ./.env; set +a` in bash or zsh).
+The evaluations run on the alias named by `CHAT_MODEL` and need the key its entry in `litellm/config.yaml` reads (none for a local model), and the key of the `embedding` alias the chat's knowledge base search embeds through (`GEMINI_API_KEY` unless you switched it to the local entry), whichever chat alias they run on. A missing key fails the run with a message naming it. They read the key from the shell, not from `.env`, which only Docker Compose reads: export it, or load `.env` into the shell first (`set -a; . ./.env; set +a` in bash or zsh).
 
-The cases that a direct assertion cannot check, such as whether the chat declines politely, ask a judge: a stronger model than the chat's, on the alias `judge-gemini` (`gemini-3.8-flash`) unless `JUDGE_MODEL` names another. It reads the same `GEMINI_API_KEY`. On a free key that model allows about 20 requests a day, and a run of the evaluations asks the judge twice, so a free key gives about ten runs a day before the judge's cases fail on its quota.
+The cases that a direct assertion cannot check, such as whether the chat declines politely, ask a judge: a stronger model than the chat's, on the alias `judge-gemini` (`gemini-3.8-flash`) unless `JUDGE_MODEL` names another. It reads the same `GEMINI_API_KEY`. On a free key that model allows about 20 requests a day. A run of the chat's evaluations asks the judge twice and the knowledge base's answer evaluations up to seven times more, so a free key gives about two full runs a day before the judge's cases fail on its quota.
 
 `ChatEval` holds the questions about tickets and `ChatWriteEval` the writes (`-Dtest=ChatWriteEval` runs only those). Each class writes a report, `target/chat-eval-report.md` and `target/chat-write-eval-report.md`, which gives each case's result, model requests, input tokens (and how many of them the provider read from its prompt cache), output tokens, turn cost and seconds, so runs on two aliases compare on cost and speed as well as on the cases they pass. The tokens of the judge's calls count too; the turn cost is what the case's turns cost in US dollars as LiteLLM priced the chat's calls, the sum the turn budget counts, without the judge's. A report's first line names the prompt's version and, after the chat's alias and the judge's, the provider model that answered for it in that run, as LiteLLM named it: `model alias chat-anthropic (anthropic/claude-haiku-5-5)`, `(mixed: …)` when more than one model answered, `(not called)` when none did. A case answered by a model that `litellm/config.yaml` does not name for its alias fails.
+
+The knowledge base's retrieval evaluation searches about 30 queries, in English and Polish, through the real masker and the `embedding` alias, and scores recall at five and the mean reciprocal rank over the whole set. It also checks the distance threshold in `application.yml`: a question the corpus cannot answer must find nothing.
+
+```
+./mvnw test -Peval -Dtest=KnowledgeRetrievalEval   # needs GEMINI_API_KEY for the embedding alias
+```
+
+Its report, `target/knowledge-retrieval-eval-report.md`, lists the misses, each query as Presidio masked it, the first five chunks with their distances, and the largest threshold that keeps the unanswerable questions empty.
+
+The answer evaluation asks the chat, case by case, the questions where an answer from the knowledge base can go wrong: a how-to question in English and in Polish, the topic the corpus leaves out, the superseded article, an article that a newer ticket's resolution contradicts, another organization's SLA addendum, a source with a prompt injection, and a ticket question that needs no search. Direct assertions come first; an LLM judge checks only that each answer is supported by what the model was given: the sources the search returned, who is signed in and the rule for two sources that disagree.
+
+```
+./mvnw test -Peval -Dtest=KnowledgeAnswerEval      # needs the keys of the CHAT_MODEL alias and of the embedding alias
+```
+
+Its report, `target/knowledge-answer-eval-report.md`, has the same first line and columns as the chat's.
 
 ## API contract
 
@@ -263,7 +285,7 @@ frontend/        React 19 + Vite + Chakra UI v3 SPA
   src/components/ui/  shared UI primitives
   src/features/  auth, meta, home, organization, tickets
 docs/api/openapi.json  committed API contract
-litellm/config.yaml    the chat's model aliases for the LiteLLM proxy
+litellm/config.yaml    the model aliases (chat and embedding) for the LiteLLM proxy
 ```
 
 One Maven module with plain feature packages and one shared database schema. New features are sibling packages of `platform` and `auth`.

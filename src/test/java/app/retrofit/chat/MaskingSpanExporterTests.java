@@ -7,9 +7,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.UnaryOperator;
 
 import org.junit.jupiter.api.Test;
 
+import app.retrofit.personaldata.PersonalDataMasker;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
@@ -70,10 +72,10 @@ class MaskingSpanExporterTests {
 	@Test
 	void aMaskerThatDoesNotAnswerIsCalledOncePerBatchAndEveryTextLeavesAsThePlaceholder() {
 		var calls = new AtomicInteger();
-		var exporter = new MaskingSpanExporter(exported, text -> {
+		var exporter = new MaskingSpanExporter(exported, masker(text -> {
 			calls.incrementAndGet();
 			throw new PersonalDataMasker.MaskerNotAnswering("Presidio did not answer", null);
-		});
+		}));
 
 		exporter.export(unmaskedSpans(3));
 		exporter.export(unmaskedSpans(3));
@@ -119,21 +121,37 @@ class MaskingSpanExporterTests {
 		assertThat(exportedSpan.getStatus().getDescription()).isEqualTo(MaskingSpanExporter.MESSAGE_WITHHELD);
 	}
 
-	private void export(PersonalDataMasker masker) {
+	private void export(UnaryOperator<String> mask) {
 		var attributes = Attributes.builder()
 				.put("gen_ai.request.model", "chat-gemini")
 				.put("retrofit.prompt.version", "0123456789ab")
 				.put("gen_ai.usage.input_tokens", 470L);
 		TEXTS.forEach(attributes::put);
-		tracerProvider(masker).get("test").spanBuilder("chat chat-gemini").setAllAttributes(attributes.build())
+		tracerProvider(mask).get("test").spanBuilder("chat chat-gemini").setAllAttributes(attributes.build())
 				.startSpan()
 				.end();
 	}
 
-	private SdkTracerProvider tracerProvider(PersonalDataMasker masker) {
+	private SdkTracerProvider tracerProvider(UnaryOperator<String> mask) {
 		return SdkTracerProvider.builder()
-				.addSpanProcessor(SimpleSpanProcessor.create(new MaskingSpanExporter(exported, masker)))
+				.addSpanProcessor(SimpleSpanProcessor.create(new MaskingSpanExporter(exported, masker(mask))))
 				.build();
+	}
+
+	private static PersonalDataMasker masker(UnaryOperator<String> mask) {
+		return new PersonalDataMasker() {
+
+			@Override
+			public String mask(String text) {
+				return mask.apply(text);
+			}
+
+			@Override
+			public String version() {
+				return "test";
+			}
+
+		};
 	}
 
 	/// Spans with the four texts, as the batch span processor hands them to the exporter.

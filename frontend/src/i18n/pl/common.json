@@ -31,13 +31,16 @@
     "body": "Retrofit pokazuje ostatnio wczytane dane, a to, co wyślesz, zostanie wysłane po przywróceniu połączenia."
   },
   "shell": {
+    "account": "Konto: {{name}}",
     "logout": "Wyloguj się",
+    "signedInAs": "Zalogowano jako",
+    "navigation": "Nawigacja główna",
     "skipToContent": "Przejdź do treści strony",
     "organization": "Organizacja: {{name}}",
     "team": "Zespół: {{name}}",
     "roles": {
-      "USER": "Użytkownik",
-      "SUPPORT": "Wsparcie"
+      "USER": "Klient",
+      "SUPPORT": "Zespół wsparcia"
     },
     "service": "{{service}} · API {{version}}"
   },

@@ -13,6 +13,7 @@ const IS_EVENT: Record<ChatEventType, (data: Fields) => boolean> = {
   tool: (data) =>
     typeof data.tool === 'string' && typeof data.arguments === 'object' && data.arguments !== null,
   tickets: (data) => typeof data.toolCall === 'number' && Array.isArray(data.tickets),
+  sources: (data) => typeof data.firstNumber === 'number' && Array.isArray(data.sources),
   token: (data) => typeof data.text === 'string',
   done: () => true,
   error: (data) => typeof data.code === 'string',

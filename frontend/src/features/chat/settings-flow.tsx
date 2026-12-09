@@ -18,7 +18,7 @@ export type FlowSettings = Pick<
   'appTracesExported' | 'gatewayTracesJoined' | 'presidioInApp' | 'fallback'
 >
 
-type NodeId = 'app' | 'presidio' | 'litellm' | 'phoenix' | 'provider'
+type NodeId = 'app' | 'presidio' | 'litellm' | 'phoenix' | 'provider' | 'embedding'
 
 /** What a hop carries, as the stamp on its edge says it. */
 type Form = 'sent' | 'notSent' | 'placeholders' | 'masked' | 'asWritten' | 'namesAsWritten'
@@ -35,6 +35,7 @@ const HOPS = {
   appToPhoenix: ['app', 'phoenix'],
   litellmToPresidio: ['litellm', 'presidio'],
   litellmToProvider: ['litellm', 'provider'],
+  litellmToEmbedding: ['litellm', 'embedding'],
   litellmToPhoenix: ['litellm', 'phoenix'],
 } as const satisfies Record<string, readonly [NodeId, NodeId]>
 
@@ -44,13 +45,15 @@ const HOP_IDS = Object.keys(HOPS) as HopId[]
 
 /**
  * What each hop carries for the stored switches (the facts are in chat ADR 0009,
- * `litellm/config.yaml` and `SwitchedSpanExporter`): the texts of the app's
- * spans go to Presidio only while the app masks and exports its spans, and never
- * a question or a tool result; LiteLLM's guardrail and its copy to Phoenix
- * are always on; the app's spans leave only while app traces are on, masked
- * only while the app masks; unless the fallback is off, a request whose provider
- * fails goes to the fallback model's provider too (chat ADR 0019), under the
- * sentence keys `placeholdersOrFallback` and `namesAsWrittenOrFallback`.
+ * `litellm/config.yaml`, `SwitchedSpanExporter` and knowledge ADR 0004): the
+ * texts of the app's spans go to Presidio only while the app masks and exports
+ * its spans, the knowledge base's texts always, and never a question or a tool
+ * result; LiteLLM's guardrail and its copy to Phoenix are always on, and the
+ * embedding model reads masked text only; the app's spans leave only while app
+ * traces are on, masked only while the app masks; unless the fallback is off,
+ * a request whose provider fails goes to the fallback model's provider too
+ * (chat ADR 0019), under the sentence keys `placeholdersOrFallback` and
+ * `namesAsWrittenOrFallback`.
  */
 function hopStates(s: FlowSettings): Record<HopId, HopState> {
   const masks = s.presidioInApp
@@ -58,10 +61,10 @@ function hopStates(s: FlowSettings): Record<HopId, HopState> {
     ? { form: 'placeholders', sentence: 'placeholders' }
     : { form: 'namesAsWritten', sentence: 'namesAsWritten' }
   return {
-    appToPresidio:
-      masks && s.appTracesExported
-        ? { form: 'sent', sentence: 'sent' }
-        : { form: 'notSent', sentence: 'notSent' },
+    appToPresidio: {
+      form: 'sent',
+      sentence: masks && s.appTracesExported ? 'sent' : 'knowledgeOnly',
+    },
     appToLitellm: masks
       ? { form: 'placeholders', sentence: 'placeholders' }
       : { form: 'asWritten', sentence: 'asWritten' },
@@ -75,6 +78,7 @@ function hopStates(s: FlowSettings): Record<HopId, HopState> {
       form: personalData.form,
       sentence: s.fallback === 'OFF' ? personalData.sentence : `${personalData.sentence}OrFallback`,
     },
+    litellmToEmbedding: { form: 'masked', sentence: 'masked' },
     litellmToPhoenix: { form: personalData.form, sentence: 'sent' },
   }
 }
@@ -171,7 +175,7 @@ function Slot(props: {
 }
 
 // The graph is a grid of five columns (the side node, a gap its edge crosses, the spine, a gap, the side node) and
-// eight rows, each edge drawn from segments inside the cells it crosses.
+// nine rows, each edge drawn from segments inside the cells it crosses.
 const COLUMN = { presidio: 1, gapLeft: 2, spine: 3, gapRight: 4, phoenix: 5 } as const
 const ROW = {
   boundary: 1,
@@ -182,6 +186,7 @@ const ROW = {
   stampsBottom: 6,
   below: 7,
   provider: 8,
+  embedding: 9,
 } as const
 
 /** Whether an edge's words say it is sent; undefined while the settings load. */
@@ -279,12 +284,17 @@ function Cell(props: { column: number; row: number; span?: number; children?: Re
   )
 }
 
-/** A node: a Sheet box on an ink line whose name never breaks inside a word. */
-function Node(props: { column: number; row: number; node: NodeId }) {
+/**
+ * A node: a Sheet box on an ink line whose name never breaks inside a word. With `span` it may
+ * reach into the empty columns after its own, from its leading edge, when its name is wider.
+ */
+function Node(props: { column: number; row: number; span?: number; node: NodeId }) {
   const { t } = useTranslation('chat')
   return (
-    <Cell column={props.column} row={props.row}>
+    <Cell column={props.column} row={props.row} span={props.span}>
       <Box
+        w={props.span === undefined ? undefined : 'fit-content'}
+        maxW="full"
         h="full"
         minH="36px"
         display="flex"
@@ -314,19 +324,26 @@ function Node(props: { column: number; row: number; node: NodeId }) {
 const ON_SPINE = 30
 const ON_SIDE = 70
 
+// Under the boundary the two stamps of the edges that leave the machine sit at two heights too, both clear of the
+// boundary's line.
+const BELOW_HIGH = 36
+const BELOW_LOW = 72
+
 /**
- * A stamp laid over its edge, wider than the lane when its words need it: centred on the edge, or with
- * `trailing` hung from the lane's trailing edge, so it never crosses the boundary on the last column.
+ * A stamp laid over its edge, wider than the lane when its words need it: centred on the edge, or hung
+ * from the lane's `trailing` or `leading` edge, so it never crosses the boundary on the first or last column.
  */
-function OnEdge(props: { form: Form | undefined; at: number; trailing?: boolean }) {
+function OnEdge(props: { form: Form | undefined; at: number; hang?: 'leading' | 'trailing' }) {
   if (props.form === undefined) return null
   return (
     <Box
       position="absolute"
       top={`${props.at}%`}
-      {...(props.trailing
+      {...(props.hang === 'trailing'
         ? { right: '-6px', transform: 'translateY(-50%)' }
-        : { left: '50%', transform: 'translate(-50%, -50%)' })}
+        : props.hang === 'leading'
+          ? { left: '-6px', transform: 'translateY(-50%)' }
+          : { left: '50%', transform: 'translate(-50%, -50%)' })}
     >
       <Stamp form={props.form} />
     </Box>
@@ -346,7 +363,7 @@ function FlowGraph(props: { states: Record<HopId, HopState> | undefined }) {
       maxW="520px"
       mx="auto"
       templateColumns="auto minmax(14px, 1fr) auto minmax(14px, 1fr) auto"
-      templateRows="auto minmax(28px, auto) auto minmax(72px, auto) auto minmax(44px, auto) minmax(52px, auto) auto"
+      templateRows="auto minmax(28px, auto) auto minmax(72px, auto) auto minmax(44px, auto) minmax(72px, auto) auto auto"
     >
       <Box
         gridColumn="1 / -1"
@@ -382,11 +399,13 @@ function FlowGraph(props: { states: Record<HopId, HopState> | undefined }) {
       <Node column={COLUMN.phoenix} row={ROW.litellm} node="phoenix" />
       <Node column={COLUMN.spine} row={ROW.litellm} node="litellm" />
       <Node column={COLUMN.spine} row={ROW.provider} node="provider" />
+      {/* Under the model provider, as no phone has the width for the two side by side. */}
+      <Node column={COLUMN.presidio} row={ROW.embedding} span={3} node="embedding" />
 
       {/* App to Presidio, a short way left, its stamp above in the free row. */}
       <Cell column={COLUMN.gapLeft} row={ROW.app}>
-        <Segment edge="appToPresidio" sent={sent('appToPresidio')} axis="x" />
-        <Head dir="left" sent={sent('appToPresidio')} />
+        <Segment edge="appToPresidio" sent={alwaysSent} axis="x" />
+        <Head dir="left" sent={alwaysSent} />
       </Cell>
       <Cell column={COLUMN.gapLeft} row={ROW.stampsTop}>
         <Box position="absolute" bottom="4px" left="50%" transform="translateX(-50%)">
@@ -405,7 +424,7 @@ function FlowGraph(props: { states: Record<HopId, HopState> | undefined }) {
       <Cell column={COLUMN.phoenix} row={ROW.lane}>
         <Segment edge="appToPhoenix" sent={sent('appToPhoenix')} axis="y" />
         <Head dir="down" sent={sent('appToPhoenix')} />
-        <OnEdge form={form('appToPhoenix')} at={ON_SIDE} trailing />
+        <OnEdge form={form('appToPhoenix')} at={ON_SIDE} hang="trailing" />
       </Cell>
 
       {/* App to LiteLLM down the spine. */}
@@ -451,11 +470,30 @@ function FlowGraph(props: { states: Record<HopId, HopState> | undefined }) {
       {/* LiteLLM to the model provider: down the spine, across the boundary. */}
       <Cell column={COLUMN.spine} row={ROW.stampsBottom}>
         <Segment edge="litellmToProvider" sent={alwaysSent} axis="y" />
+        <Segment edge="litellmToEmbedding" sent={alwaysSent} axis="x" b={50} />
       </Cell>
       <Cell column={COLUMN.spine} row={ROW.below}>
         <Segment edge="litellmToProvider" sent={alwaysSent} axis="y" />
         <Head dir="down" sent={alwaysSent} />
-        <OnEdge form={form('litellmToProvider')} at={50} />
+        <OnEdge form={form('litellmToProvider')} at={BELOW_LOW} />
+      </Cell>
+
+      {/* LiteLLM to the embedding model: off the spine to the left, then down across the boundary and past the
+          model provider. */}
+      <Cell column={COLUMN.gapLeft} row={ROW.stampsBottom}>
+        <Segment edge="litellmToEmbedding" sent={alwaysSent} axis="x" />
+      </Cell>
+      <Cell column={COLUMN.presidio} row={ROW.stampsBottom}>
+        <Segment edge="litellmToEmbedding" sent={alwaysSent} axis="x" a={50} />
+        <Segment edge="litellmToEmbedding" sent={alwaysSent} axis="y" a={50} />
+      </Cell>
+      <Cell column={COLUMN.presidio} row={ROW.below}>
+        <Segment edge="litellmToEmbedding" sent={alwaysSent} axis="y" />
+        <OnEdge form={form('litellmToEmbedding')} at={BELOW_HIGH} hang="leading" />
+      </Cell>
+      <Cell column={COLUMN.presidio} row={ROW.provider}>
+        <Segment edge="litellmToEmbedding" sent={alwaysSent} axis="y" />
+        <Head dir="down" sent={alwaysSent} />
       </Cell>
     </Grid>
   )

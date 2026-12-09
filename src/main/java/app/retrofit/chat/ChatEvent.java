@@ -11,24 +11,27 @@ import org.jspecify.annotations.Nullable;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+import app.retrofit.knowledge.KnowledgeResult;
 import app.retrofit.ticket.TicketSummary;
 import io.swagger.v3.oas.annotations.media.DiscriminatorMapping;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /// One event of a streamed answer (chat ADR 0004): `reasoning` for each piece of the model's reasoning (chat ADR
 /// 0020), `toolStarted` when the model begins to write a tool call, `tool` when it calls the tool, `tickets` when a
-/// tool returned tickets (chat ADR 0010), `ticketChanged` when a tool has changed a ticket, `confirmation` when a tool
-/// has proposed a write the user confirms (chat ADR 0012), `token` for each piece of the answer, then `done`, or
-/// `error` in its place. The SSE event name and the `type` property are the same word.
+/// tool returned tickets (chat ADR 0010), `sources` when a search of the knowledge base found chunks (knowledge ADR
+/// 0005), `ticketChanged` when a tool has changed a ticket, `confirmation` when a tool has proposed a write the user
+/// confirms (chat ADR 0012), `token` for each piece of the answer, then `done`, or `error` in its place. The SSE event
+/// name and the `type` property are the same word.
 @Schema(name = "ChatEvent", discriminatorProperty = "type",
 		oneOf = { ChatEvent.Reasoning.class, ChatEvent.ToolCallStarted.class, ChatEvent.ToolCall.class,
-				ChatEvent.Tickets.class, ChatEvent.Token.class, ChatEvent.Done.class, ChatEvent.Error.class,
-				ChatEvent.TicketChanged.class, ChatEvent.Confirmation.class },
+				ChatEvent.Tickets.class, ChatEvent.Sources.class, ChatEvent.Token.class, ChatEvent.Done.class,
+				ChatEvent.Error.class, ChatEvent.TicketChanged.class, ChatEvent.Confirmation.class },
 		discriminatorMapping = {
 				@DiscriminatorMapping(value = ChatEvent.REASONING, schema = ChatEvent.Reasoning.class),
 				@DiscriminatorMapping(value = ChatEvent.TOOL_STARTED, schema = ChatEvent.ToolCallStarted.class),
 				@DiscriminatorMapping(value = ChatEvent.TOOL, schema = ChatEvent.ToolCall.class),
 				@DiscriminatorMapping(value = ChatEvent.TICKETS, schema = ChatEvent.Tickets.class),
+				@DiscriminatorMapping(value = ChatEvent.SOURCES, schema = ChatEvent.Sources.class),
 				@DiscriminatorMapping(value = ChatEvent.TOKEN, schema = ChatEvent.Token.class),
 				@DiscriminatorMapping(value = ChatEvent.DONE, schema = ChatEvent.Done.class),
 				@DiscriminatorMapping(value = ChatEvent.ERROR, schema = ChatEvent.Error.class),
@@ -43,6 +46,8 @@ sealed interface ChatEvent {
 	String TOOL = "tool";
 
 	String TICKETS = "tickets";
+
+	String SOURCES = "sources";
 
 	String TOKEN = "token";
 
@@ -115,6 +120,25 @@ sealed interface ChatEvent {
 		@Schema(requiredMode = REQUIRED, allowableValues = TICKETS)
 		public String type() {
 			return TICKETS;
+		}
+
+	}
+
+	/// The chunks a search of the knowledge base found for the user's audience, as the user reads them on the knowledge
+	/// pages and never as the model read them (knowledge ADR 0005). `toolCall` is the position of that call's `tool`
+	/// event, as in [Tickets]; the model cites the sources by number, and `firstNumber` is the number of the first.
+	@Schema(name = "ChatSourcesEvent")
+	record Sources(@Schema(requiredMode = REQUIRED, description = "Counts from 0") int toolCall,
+			@Schema(requiredMode = REQUIRED, description = "The number the answer cites the first source by; the "
+					+ "others follow in order. Counts from 1 through the turn's searches") int firstNumber,
+			@Schema(requiredMode = REQUIRED, description = "Nearest first") List<KnowledgeResult> sources)
+			implements ChatEvent {
+
+		@Override
+		@JsonProperty
+		@Schema(requiredMode = REQUIRED, allowableValues = SOURCES)
+		public String type() {
+			return SOURCES;
 		}
 
 	}

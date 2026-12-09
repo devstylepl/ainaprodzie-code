@@ -32,6 +32,12 @@ class ChatConfiguration {
 	/// read the tickets rather than guessing at a cause.
 	static final String TOOL_FAILURE = "Could not read the tickets right now.";
 
+	/// What the model reads instead when `searchKnowledge` fails, such as when the embedding model cannot be reached
+	/// (knowledge ADR 0004). It says what to tell the user (knowledge ADR 0006): left to the system prompt's rule for
+	/// a search that found nothing, a model answers "I do not know", as if the knowledge base had been searched.
+	static final String KNOWLEDGE_FAILURE = "Could not search the knowledge base right now. Tell the user so: do "
+			+ "not answer from what you know yourself, and do not say that the knowledge base has no answer.";
+
 	/// The messages a conversation remembers, its latest ten questions and answers (chat ADR 0005).
 	static final int MEMORY_WINDOW = 20;
 
@@ -49,12 +55,14 @@ class ChatConfiguration {
 	}
 
 	/// A tool's exception never reaches the model or the user: it is logged with the tool's name and its cause as a
-	/// [RedactedFailure], never with the tool's arguments or result, and the model reads [#TOOL_FAILURE].
+	/// [RedactedFailure], never with the tool's arguments or result, and the model reads [#TOOL_FAILURE], or
+	/// [#KNOWLEDGE_FAILURE] for the search of the knowledge base.
 	@Bean
 	ToolExecutionExceptionProcessor toolExecutionExceptionProcessor() {
 		return exception -> {
-			log.warn("Tool {} failed", exception.getToolDefinition().name(), RedactedFailure.of(exception.getCause()));
-			return TOOL_FAILURE;
+			var tool = exception.getToolDefinition().name();
+			log.warn("Tool {} failed", tool, RedactedFailure.of(exception.getCause()));
+			return tool.equals(KnowledgeTools.SEARCH_KNOWLEDGE) ? KNOWLEDGE_FAILURE : TOOL_FAILURE;
 		};
 	}
 

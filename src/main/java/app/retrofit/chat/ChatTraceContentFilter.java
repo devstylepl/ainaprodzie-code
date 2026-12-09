@@ -16,6 +16,7 @@ import org.springframework.ai.chat.observation.ChatModelObservationContext;
 import org.springframework.ai.tool.observation.ToolCallingObservationContext;
 import org.springframework.http.server.observation.ServerRequestObservationContext;
 
+import app.retrofit.chat.TraceText.DocumentField;
 import io.micrometer.common.KeyValue;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationFilter;
@@ -27,7 +28,8 @@ import tools.jackson.databind.node.ArrayNode;
 /// (chat ADR 0008), the conversation as `session.id`, the caller's id as `user.id`, the texts as [TraceText]
 /// attributes, which [MaskingSpanExporter] masks before they leave the app, the OpenInference span kind, without
 /// which Phoenix lists a span's kind as unknown, and on the turn's span what the turn cost against its budget (chat
-/// ADR 0023).
+/// ADR 0023). A search of the knowledge base becomes OpenInference's RETRIEVER span, which Phoenix shows with its
+/// chunks (knowledge ADR 0005).
 ///
 /// While the stored `appLlmSpansExported` is off, a model call's span is a `CHAIN` without its token counts and model
 /// names, so only LiteLLM's span of the call counts its tokens and cost (chat ADR 0016). The filter must run after
@@ -90,6 +92,7 @@ final class ChatTraceContentFilter implements ObservationFilter {
 					add(tool, TraceText.TOOL_CALL_RESULT, tool.getToolCallResult());
 				}
 			}
+			case KnowledgeSearchObservationContext search -> retriever(search);
 			default -> {
 			}
 		}
@@ -150,6 +153,26 @@ final class ChatTraceContentFilter implements ObservationFilter {
 
 	private static void add(Observation.Context context, TraceText text, String value) {
 		add(context, text.key().getKey(), value);
+	}
+
+	/// A search of the knowledge base as OpenInference's RETRIEVER: the query, and each chunk it found with its id, its
+	/// cosine distance as the score (lower is nearer), its text and where it comes from.
+	private void retriever(KnowledgeSearchObservationContext search) {
+		add(search, SPAN_KIND, "RETRIEVER");
+		add(search, TraceText.RETRIEVAL_QUERY, search.query());
+		var found = search.found();
+		for (var index = 0; index < found.size(); index++) {
+			var chunk = found.get(index);
+			add(search, TraceText.retrievedDocument(index, DocumentField.ID), chunk.id().toString());
+			add(search, TraceText.retrievedDocument(index, DocumentField.SCORE), Double.toString(chunk.distance()));
+			add(search, TraceText.retrievedDocument(index, DocumentField.CONTENT), chunk.markdown());
+			var metadata = json.createObjectNode()
+					.put("source", chunk.sourceId())
+					.put("title", chunk.title())
+					.put("section", chunk.headingPath())
+					.put("updated", chunk.updatedOn().toString());
+			add(search, TraceText.retrievedDocument(index, DocumentField.METADATA), metadata.toString());
+		}
 	}
 
 	/// The prompt as GenAI semantic convention input messages: a role and its parts.

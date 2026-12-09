@@ -9,7 +9,7 @@ import { SessionGate } from '../auth/session-gate.tsx'
 import { ticketDetails, ticketSummary } from '../tickets/ticket-fixtures.ts'
 import { TicketList } from '../tickets/ticket-list.tsx'
 import { TicketPage } from '../tickets/ticket-page.tsx'
-import { useTicket } from '../tickets/use-tickets.ts'
+import { useTicket, type TicketCounts } from '../tickets/use-tickets.ts'
 
 const SUPPORT = {
   id: '00000000-0000-0000-0000-000000000001',
@@ -102,6 +102,19 @@ function stubChat(
   return calls
 }
 
+function deskCounts(overrides: Partial<TicketCounts>): TicketCounts {
+  return {
+    all: 50,
+    assignedToMe: 4,
+    myTeam: 18,
+    pastDeadline: 9,
+    dueWithinHour: 2,
+    unansweredCustomerComment: 3,
+    unassigned: 4,
+    ...overrides,
+  }
+}
+
 function LocationProbe() {
   const location = useLocation()
   return <p data-testid="location">{location.pathname + location.search}</p>
@@ -167,13 +180,23 @@ describe('ChatPanel', () => {
       within(panel).getByRole('textbox', { name: 'Your question' }),
     )
     expect(
-      within(panel).getByRole('button', { name: 'Which new tickets have breached the SLA?' }),
+      await within(panel).findByRole('button', {
+        name: 'Which Acme Corp tickets wait for the customer?',
+      }),
     ).toBeTruthy()
+    expect(
+      within(panel).getByRole('button', { name: 'How do I reset two-factor authentication?' }),
+    ).toBeTruthy()
+    expect(
+      within(panel).getByText(
+        /How-to questions are answered from the knowledge base, with sources/,
+      ),
+    ).toBeTruthy()
+    expect(
+      within(panel).getByRole('textbox', { name: 'Your question' }).getAttribute('placeholder'),
+    ).toBe('Ask, look up or say what to do')
     expect(
       within(panel).getByText('Raising, closing and commenting need your confirmation.'),
-    ).toBeTruthy()
-    expect(
-      within(panel).getByText(/The chat can also prepare a comment, an internal note or a closure/),
     ).toBeTruthy()
     expect(
       within(panel).getByRole('button', {
@@ -199,6 +222,57 @@ describe('ChatPanel', () => {
     expect(document.activeElement).toBe(toggle)
   })
 
+  it('opens on Ctrl+K into the question box, comes back to it from the page, and closes on it from there', async () => {
+    stubChat(SUPPORT, [])
+    renderRoutes(ROUTES, '/')
+    const toggle = await screen.findByRole('button', { name: 'Chat' })
+    expect(toggle.getAttribute('aria-keyshortcuts')).toBe('Control+K')
+
+    await userEvent.keyboard('{Control>}k{/Control}')
+
+    const panel = screen.getByRole('complementary', { name: 'Chat' })
+    const box = within(panel).getByRole('textbox', { name: 'Your question' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(document.activeElement).toBe(box)
+
+    toggle.focus()
+    await userEvent.keyboard('{Control>}k{/Control}')
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(document.activeElement).toBe(box)
+
+    await userEvent.keyboard('{Control>}k{/Control}')
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(toggle)
+  })
+
+  it('puts the last question back on ArrowUp in an empty box, and sends nothing from an empty one', async () => {
+    const answer = new AnswerStream()
+    const calls = stubChat(SUPPORT, [answer])
+    renderRoutes(ROUTES, '/')
+    const panel = await openChat()
+    const box = within(panel).getByRole('textbox', { name: 'Your question' })
+    const send = within(panel).getByRole('button', { name: 'Send' })
+    expect(box.getAttribute('name')).toBe('question')
+    expect(send.hasAttribute('disabled')).toBe(true)
+
+    await userEvent.type(box, '   ')
+    expect(send.hasAttribute('disabled')).toBe(true)
+    await userEvent.clear(box)
+    await userEvent.type(box, 'Which tickets are new?{Enter}')
+    answer.finish({ type: 'done' })
+    await waitFor(() => expect(panelState()).toBe('answered'))
+
+    await userEvent.keyboard('{ArrowUp}')
+    expect((box as HTMLTextAreaElement).value).toBe('Which tickets are new?')
+    expect(send.hasAttribute('disabled')).toBe(false)
+
+    // In a box with text, the arrow moves the caret as usual.
+    await userEvent.type(box, ' And closed?')
+    await userEvent.keyboard('{ArrowUp}')
+    expect((box as HTMLTextAreaElement).value).toBe('Which tickets are new? And closed?')
+    expect(calls).toHaveLength(1)
+  })
+
   it('takes the page out of reach while the panel covers it', async () => {
     stubChat(SUPPORT, [])
     renderRoutes(ROUTES, '/')
@@ -219,7 +293,9 @@ describe('ChatPanel', () => {
     const panel = await openChat()
 
     await userEvent.click(
-      within(panel).getByRole('button', { name: 'Which new tickets have breached the SLA?' }),
+      await within(panel).findByRole('button', {
+        name: 'Which Acme Corp tickets wait for the customer?',
+      }),
     )
 
     expect(document.activeElement).toBe(
@@ -234,16 +310,85 @@ describe('ChatPanel', () => {
     const panel = await openChat()
 
     expect(
-      within(panel).getByRole('button', { name: 'Which of our tickets wait for our answer?' }),
+      await within(panel).findByRole('button', {
+        name: 'Which of our tickets wait for our answer?',
+      }),
     ).toBeTruthy()
+    expect(within(panel).getByRole('button', { name: 'How do I change our plan?' })).toBeTruthy()
+    expect(within(panel).queryByRole('button', { name: /two-factor/ })).toBeNull()
     expect(within(panel).queryByRole('button', { name: 'What is assigned to me?' })).toBeNull()
     expect(
       within(panel).getByRole('button', { name: 'Raise a ticket: the PDF export fails for me.' }),
     ).toBeTruthy()
-    expect(
-      within(panel).getByText(/The chat can also prepare a new ticket, a comment/),
-    ).toBeTruthy()
     expect(within(panel).queryByText(/internal note/)).toBeNull()
+  })
+
+  it('leads support staff with the SLA breaches still unanswered, and asks for them', async () => {
+    const answer = new AnswerStream()
+    const calls = stubChat(SUPPORT, [answer], (url) =>
+      url.endsWith('/api/tickets/counts')
+        ? jsonResponse(deskCounts({ pastDeadline: 9 }))
+        : undefined,
+    )
+    renderRoutes(ROUTES, '/')
+    const panel = await openChat()
+
+    const work = await within(panel).findByRole('list', { name: 'Waiting for your answer' })
+    const examples = within(panel).getByRole('list', { name: 'Or ask' })
+    expect(
+      within(work)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Show the 9 SLA breaches still unanswered'])
+    expect(
+      within(examples)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual([
+      'How do I reset two-factor authentication?',
+      'Add an internal note to RET-1031: we are checking the logs.',
+    ])
+
+    await userEvent.click(within(work).getByRole('button'))
+
+    expect(calls[0].body).toEqual({ text: 'Show the 9 SLA breaches still unanswered' })
+    answer.finish({ type: 'done' })
+  })
+
+  it("leads a customer with their organization's tickets waiting for their answer", async () => {
+    stubChat(CUSTOMER, [], (url) =>
+      url.endsWith('/api/tickets/customer-counts')
+        ? jsonResponse({ all: 13, waitingForCustomer: 2, raisedByMe: 1 })
+        : undefined,
+    )
+    renderRoutes(ROUTES, '/')
+    const panel = await openChat()
+
+    const work = await within(panel).findByRole('list', { name: 'Waiting for your answer' })
+    expect(
+      within(work).getByRole('button', { name: 'Show our 2 tickets waiting for our answer' }),
+    ).toBeTruthy()
+    expect(
+      within(panel).queryByRole('button', { name: 'Which of our tickets wait for our answer?' }),
+    ).toBeNull()
+  })
+
+  it('keeps the example questions when nothing waits for an answer', async () => {
+    stubChat(SUPPORT, [], (url) =>
+      url.endsWith('/api/tickets/counts')
+        ? jsonResponse(deskCounts({ pastDeadline: 0 }))
+        : undefined,
+    )
+    renderRoutes(ROUTES, '/')
+    const panel = await openChat()
+
+    expect(
+      await within(panel).findByRole('button', {
+        name: 'Which Acme Corp tickets wait for the customer?',
+      }),
+    ).toBeTruthy()
+    expect(within(panel).queryByRole('list', { name: 'Waiting for your answer' })).toBeNull()
+    expect(within(panel).queryByRole('list', { name: 'Or ask' })).toBeNull()
   })
 
   it('shows the tool call while the answer streams in, then the answer with ticket links', async () => {
@@ -253,7 +398,9 @@ describe('ChatPanel', () => {
     const panel = await openChat()
 
     await userEvent.click(
-      within(panel).getByRole('button', { name: 'Which new tickets have breached the SLA?' }),
+      await within(panel).findByRole('button', {
+        name: 'Which Acme Corp tickets wait for the customer?',
+      }),
     )
 
     const log = within(panel).getByRole('log')
@@ -264,7 +411,7 @@ describe('ChatPanel', () => {
     expect(calls).toHaveLength(1)
     expect(calls[0]).toMatchObject({
       method: 'POST',
-      body: { text: 'Which new tickets have breached the SLA?' },
+      body: { text: 'Which Acme Corp tickets wait for the customer?' },
     })
     expect(calls[0].conversationId).toMatch(UUID)
     expect(calls[0].headers.get('X-XSRF-TOKEN')).toBe('csrf-chat')
@@ -295,13 +442,17 @@ describe('ChatPanel', () => {
     const answer = new AnswerStream()
     const calls = stubChat(SUPPORT, [answer])
     renderRoutes(ROUTES, '/')
+    await userEvent.click(await screen.findByRole('button', { name: /^Account:/ }))
     await userEvent.click(await screen.findByRole('button', { name: 'Polski' }))
+    await userEvent.keyboard('{Escape}')
     const toggle = await screen.findByRole('button', { name: 'Czat' })
     await userEvent.click(toggle)
     const panel = screen.getByRole('complementary', { name: 'Czat' })
 
     await userEvent.click(
-      within(panel).getByRole('button', { name: 'Które nowe zgłoszenia przekroczyły SLA?' }),
+      within(panel).getByRole('button', {
+        name: 'Jak zresetować uwierzytelnianie dwuskładnikowe?',
+      }),
     )
 
     await waitFor(() => expect(calls).toHaveLength(1))
@@ -397,12 +548,16 @@ describe('ChatPanel', () => {
     const stopped = new AnswerStream()
     stubChat(SUPPORT, [stopped])
     renderRoutes(ROUTES, '/')
+    await userEvent.click(await screen.findByRole('button', { name: /^Account:/ }))
     await userEvent.click(await screen.findByRole('button', { name: 'Polski' }))
+    await userEvent.keyboard('{Escape}')
     await userEvent.click(await screen.findByRole('button', { name: 'Czat' }))
     const panel = screen.getByRole('complementary', { name: 'Czat' })
 
     await userEvent.click(
-      within(panel).getByRole('button', { name: 'Które nowe zgłoszenia przekroczyły SLA?' }),
+      within(panel).getByRole('button', {
+        name: 'Jak zresetować uwierzytelnianie dwuskładnikowe?',
+      }),
     )
     stopped.finish({ type: 'error', code: 'turn-budget-exceeded' })
 
@@ -744,7 +899,9 @@ describe('ChatPanel on a ticket page', () => {
       '/tickets/RET-1042',
     )
     expect(within(context).getByText('Export does not work')).toBeTruthy()
-    expect(box(panel).getAttribute('placeholder')).toBe('Ask about RET-1042 or say what to do')
+    expect(box(panel).getAttribute('placeholder')).toBe(
+      'Ask about RET-1042, look up or say what to do',
+    )
     // The announcement is a region of its own: the row's link and button are not inside it.
     const announcement = within(panel).getByText('Asking about RET-1042')
     expect(announcement.getAttribute('aria-live')).toBe('polite')
@@ -785,6 +942,20 @@ describe('ChatPanel on a ticket page', () => {
     answer.finish({ type: 'done' })
   })
 
+  it('offers support staff resolved tickets like the open one, asked with the ticket', async () => {
+    const answer = new AnswerStream()
+    const calls = stubChat(SUPPORT, [answer])
+    renderRoutes(ROUTES, '/tickets/RET-1042')
+    const panel = await openChat()
+
+    await userEvent.click(
+      await within(panel).findByRole('button', { name: 'Find similar resolved tickets' }),
+    )
+
+    expect(calls[0].body).toEqual({ text: 'Find similar resolved tickets', openTicket: 'RET-1042' })
+    answer.finish({ type: 'done' })
+  })
+
   it('stops sending the ticket once its context is removed, until a ticket is opened again', async () => {
     const answer = new AnswerStream()
     const calls = stubChat(SUPPORT, [answer])
@@ -797,9 +968,11 @@ describe('ChatPanel on a ticket page', () => {
 
     expect(within(panel).queryByRole('group', { name: 'Asking about RET-1042' })).toBeNull()
     expect(document.activeElement).toBe(box(panel))
-    expect(box(panel).getAttribute('placeholder')).toBe('Ask about tickets or say what to do')
+    expect(box(panel).getAttribute('placeholder')).toBe('Ask, look up or say what to do')
     expect(
-      within(panel).getByRole('button', { name: 'Which new tickets have breached the SLA?' }),
+      await within(panel).findByRole('button', {
+        name: 'Which Acme Corp tickets wait for the customer?',
+      }),
     ).toBeTruthy()
     await userEvent.type(box(panel), 'Which tickets are new?{Enter}')
     expect(calls[0].body).toEqual({ text: 'Which tickets are new?' })
@@ -808,6 +981,8 @@ describe('ChatPanel on a ticket page', () => {
 
     await act(() => router.navigate('/'))
     await act(() => router.navigate('/tickets/RET-1042'))
+    // A move to another page closes the panel that covers it.
+    await openChat()
     expect(await within(panel).findByRole('group', { name: 'Asking about RET-1042' })).toBeTruthy()
   })
 
@@ -816,7 +991,7 @@ describe('ChatPanel on a ticket page', () => {
     renderRoutes(ROUTES, '/tickets/RET-9999')
     const panel = await openChat()
 
-    expect(box(panel).getAttribute('placeholder')).toBe('Ask about tickets or say what to do')
+    expect(box(panel).getAttribute('placeholder')).toBe('Ask, look up or say what to do')
     expect(within(panel).queryByRole('group')).toBeNull()
   })
 })
@@ -907,6 +1082,124 @@ describe('ChatPanel answer rows', () => {
         .map((link) => link.getAttribute('href')),
     ).toEqual(['/tickets/RET-1037', '/tickets/RET-1046'])
     expect(within(rows).getByRole('link', { name: 'RET-1046 Gantt export is blank' })).toBeTruthy()
+  })
+
+  // A stopped answer keeps its sources as it keeps its ticket rows: its text may already cite them.
+  it.each([
+    { answer: 'complete', end: 'done' },
+    { answer: 'stopped', end: 'stop' },
+  ] as const)(
+    'lists the sources a knowledge base search found under the $answer answer, linked',
+    async ({ end }) => {
+      const answer = new AnswerStream()
+      stubChat(CUSTOMER, [answer])
+      renderRoutes(ROUTES, '/')
+      const panel = await openChat()
+      await ask(panel, 'How do I change the plan?')
+
+      answer.send({
+        type: 'tool',
+        tool: 'searchKnowledge',
+        arguments: { query: 'change the plan' },
+      })
+      answer.send({
+        type: 'sources',
+        toolCall: 0,
+        firstNumber: 1,
+        sources: [
+          {
+            chunkId: '3c35a2eb-4323-3f61-bc68-23a011f5eada',
+            kind: 'ARTICLE',
+            sourceId: 'billing-and-plans',
+            title: 'Billing, plans and invoices',
+            headings: ['Changing the plan'],
+            collection: 'Product documentation',
+            updatedOn: '2026-09-30',
+            visibility: 'PUBLIC',
+            organizationId: null,
+            text: 'An owner changes the plan under Settings > Billing > Plan.',
+            resolution: null,
+          },
+        ],
+      })
+      answer.send({ type: 'token', text: 'An owner changes it under Settings > Billing [1].' })
+      await within(panel).findByText(/An owner changes it/)
+      expect(within(panel).queryByRole('list', { name: 'Sources of this answer' })).toBeNull()
+      if (end === 'done') {
+        answer.finish({ type: 'done' })
+      } else {
+        await userEvent.click(within(panel).getByRole('button', { name: 'Stop' }))
+      }
+
+      const sources = await within(panel).findByRole('list', { name: 'Sources of this answer' })
+      expect(within(sources).getByRole('link').getAttribute('href')).toBe(
+        '/knowledge/billing-and-plans#section-changing-the-plan',
+      )
+      expect(within(panel).getByText('“change the plan”')).toBeTruthy()
+    },
+  )
+
+  it('links a citation to the source it names and moves the focus to that row, while the sources it never cited follow apart', async () => {
+    const source = (sourceId: string, title: string) => ({
+      chunkId: `00000000-0000-0000-0000-00000000000${sourceId.length}`,
+      kind: 'ARTICLE',
+      sourceId,
+      title,
+      headings: [],
+      collection: 'Product documentation',
+      updatedOn: '2026-09-30',
+      visibility: 'PUBLIC',
+      organizationId: null,
+      text: title,
+      resolution: null,
+    })
+    const answer = new AnswerStream()
+    stubChat(CUSTOMER, [answer])
+    renderRoutes(ROUTES, '/')
+    const panel = await openChat()
+    await ask(panel, 'How do I reset two-factor authentication?')
+
+    answer.send({
+      type: 'sources',
+      toolCall: 0,
+      firstNumber: 1,
+      sources: [
+        source('sso', 'Single sign-on'),
+        source('two-factor', 'Two-factor authentication'),
+        source('security', 'Security overview'),
+      ],
+    })
+    answer.send({ type: 'token', text: 'Members cannot reset it themselves [2], or [7].' })
+    await within(panel).findByText(/Members cannot reset it/)
+    // Until the answer is all on screen there are no rows to point at, so the markers are text.
+    expect(within(panel).queryByRole('link', { name: /^Source 2/ })).toBeNull()
+    answer.finish({ type: 'done' })
+
+    const citation = await within(panel).findByRole('link', {
+      name: 'Source 2: Two-factor authentication',
+    })
+    const cited = within(panel).getByRole('list', { name: 'Sources of this answer' })
+    const found = within(panel).getByRole('list', {
+      name: 'Other sources the search found, not cited in this answer',
+    })
+    expect(
+      within(cited)
+        .getAllByRole('listitem')
+        .map((row) => row.dataset.number),
+    ).toEqual(['2'])
+    expect(
+      within(found)
+        .getAllByRole('listitem')
+        .map((row) => row.dataset.number),
+    ).toEqual(['1', '3'])
+    expect(within(panel).queryByRole('link', { name: /^Source 7/ })).toBeNull()
+    const row = document.getElementById(citation.getAttribute('href')!.slice(1))
+    expect(row).toBe(within(cited).getByRole('listitem'))
+
+    await userEvent.click(citation)
+
+    expect(document.activeElement).toBe(row)
+    expect(row?.hasAttribute('data-marked')).toBe(true)
   })
 
   it("reads a row's clock as the ticket list's Response column does, for each status", async () => {
@@ -1216,6 +1509,39 @@ describe('ChatPanel proposed actions', () => {
     expect(card.dataset.outcome).toBe('waiting')
     expect(within(card).getByText('Looking into it.')).toBeTruthy()
     expect(within(card).getByText('Visible to Acme Corp')).toBeTruthy()
+  })
+
+  it('hands the focus to a card the reader waits for, and leaves a reader typing the next question', async () => {
+    const first = new AnswerStream()
+    const second = new AnswerStream()
+    stubChat(SUPPORT, [first, second])
+    renderRoutes(ROUTES, '/')
+    const panel = await openChat()
+    const input = within(panel).getByRole('textbox', { name: 'Your question' })
+    await userEvent.type(input, 'Comment on RET-1042: looking into it.{Enter}')
+    first.send(COMMENT_PROPOSAL)
+    first.send({ type: 'token', text: 'Drafted.' })
+    first.finish({ type: 'done' })
+
+    const [card] = await waitFor(() => {
+      const cards = proposalCards(panel)
+      expect(cards).toHaveLength(1)
+      return cards
+    })
+    await waitFor(() => expect(document.activeElement).toBe(card))
+    await userEvent.tab()
+    expect(document.activeElement).toBe(within(card).getByRole('link', { name: 'RET-1042' }))
+    await userEvent.tab()
+    expect(document.activeElement).toBe(
+      within(card).getByRole('button', { name: 'Send to Acme Corp' }),
+    )
+
+    await userEvent.type(input, 'Say today instead.{Enter}And')
+    second.send(CORRECTED_PROPOSAL)
+    second.send({ type: 'token', text: 'Drafted again.' })
+    second.finish({ type: 'done' })
+    await waitFor(() => expect(proposalCards(panel)).toHaveLength(2))
+    expect(document.activeElement).toBe(input)
   })
 
   it('draws no row for a ticket the turn proposes an action on, and keeps the rows of the others', async () => {

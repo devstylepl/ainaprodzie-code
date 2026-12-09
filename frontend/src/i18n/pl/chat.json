@@ -15,21 +15,29 @@
   "confirmHint": "Tworzenie, zamykanie i komentowanie wymaga potwierdzenia.",
   "empty": {
     "title": "Zapytaj o swoje zgłoszenia",
-    "hint": {
-      "base": "Pytaj zwykłym językiem o zgłoszenia, które możesz zobaczyć: ich status, SLA i czas oczekiwania.",
-      "USER": "Może też przygotować nowe zgłoszenie, komentarz lub zamknięcie zgłoszenia do Twojego potwierdzenia.",
-      "SUPPORT": "Może też przygotować komentarz, notatkę wewnętrzną lub zamknięcie zgłoszenia do Twojego potwierdzenia."
-    }
+    "hint": "Na pytania „jak to zrobić?” odpowiada z bazy wiedzy i podaje źródła."
+  },
+  "waiting": {
+    "label": "Czeka na Twoją odpowiedź",
+    "orAsk": "Albo zapytaj",
+    "SUPPORT_one": "Pokaż przekroczenie SLA wciąż bez odpowiedzi",
+    "SUPPORT_few": "Pokaż {{count}} przekroczenia SLA wciąż bez odpowiedzi",
+    "SUPPORT_many": "Pokaż {{count}} przekroczeń SLA wciąż bez odpowiedzi",
+    "SUPPORT_other": "Pokaż {{count}} przekroczenia SLA wciąż bez odpowiedzi",
+    "USER_one": "Pokaż nasze zgłoszenie czekające na naszą odpowiedź",
+    "USER_few": "Pokaż nasze {{count}} zgłoszenia czekające na naszą odpowiedź",
+    "USER_many": "Pokaż nasze {{count}} zgłoszeń czekających na naszą odpowiedź",
+    "USER_other": "Pokaż nasze {{count}} zgłoszenia czekające na naszą odpowiedź"
   },
   "prompts": {
     "USER": {
       "waiting": "Które nasze zgłoszenia czekają na naszą odpowiedź?",
       "raise": "Zgłoś problem: eksport do PDF u mnie nie działa.",
-      "resolved": "Które nasze zgłoszenia są rozwiązane, ale nie zamknięte?"
+      "plan": "Jak zmienić nasz plan?"
     },
     "SUPPORT": {
-      "breached": "Które nowe zgłoszenia przekroczyły SLA?",
       "organization": "Które zgłoszenia Acme Corp czekają na klienta?",
+      "twoFactor": "Jak zresetować uwierzytelnianie dwuskładnikowe?",
       "note": "Dodaj notatkę wewnętrzną do RET-1031: sprawdzamy logi."
     }
   },
@@ -40,6 +48,7 @@
     "SUPPORT": {
       "summary": "Podsumuj to zgłoszenie",
       "waiting": "Na co czeka klient?",
+      "similar": "Znajdź podobne rozwiązane zgłoszenia",
       "assign": "Przypisz to zgłoszenie do mnie"
     }
   },
@@ -50,8 +59,8 @@
   "askedOn": "przy {{reference}}",
   "composer": {
     "label": "Twoje pytanie",
-    "placeholder": "Zapytaj lub zleć zadanie",
-    "ticketPlaceholder": "Zapytaj o {{reference}} lub zleć zadanie",
+    "placeholder": "Zapytaj, wyszukaj lub zleć",
+    "ticketPlaceholder": "Zapytaj o {{reference}}, wyszukaj lub zleć",
     "send": "Wyślij",
     "stop": "Zatrzymaj"
   },
@@ -72,6 +81,14 @@
     "showAll": "Pokaż wszystkie ({{count}})",
     "showFewer": "Pokaż mniej"
   },
+  "sources": {
+    "label": "Źródła",
+    "listLabel": "Źródła tej odpowiedzi",
+    "otherLabel": "Znalezione też",
+    "otherListLabel": "Inne źródła znalezione przez wyszukiwanie, niecytowane w tej odpowiedzi",
+    "number": "Źródło {{number}}:",
+    "cite": "Źródło {{number}}: {{title}}"
+  },
   "errors": {
     "rate-limited": "Za dużo pytań naraz. Poczekaj chwilę i spróbuj ponownie.",
     "unavailable": "Czat jest teraz niedostępny. Spróbuj później.",
@@ -85,6 +102,8 @@
     "searchTickets": "Szukam zgłoszeń",
     "getTicket": "Czytam zgłoszenie {{reference}}",
     "getTicketUnnamed": "Czytam zgłoszenie",
+    "searchKnowledge": "Przeszukuję bazę wiedzy",
+    "query": "„{{query}}”",
     "raise": "Przygotowuję nowe zgłoszenie",
     "close": "Przygotowuję zamknięcie {{reference}}",
     "closeUnnamed": "Przygotowuję zamknięcie zgłoszenia",
@@ -258,7 +277,8 @@
         "presidio": "Presidio",
         "litellm": "LiteLLM",
         "phoenix": "Phoenix",
-        "provider": "Dostawca modelu"
+        "provider": "Dostawca modelu",
+        "embedding": "Model embeddingów"
       },
       "hop": "{{from}} → {{to}}",
       "phoenixTerm": "W Phoenix",
@@ -272,12 +292,12 @@
       },
       "hops": {
         "appToPresidio": {
-          "sent": "Teksty odcinków śladu aplikacji, gdy ślady aplikacji są włączone, żeby zamaskować w nich dane osobowe. Pytania i wyniki narzędzi nie są wysyłane.",
-          "notSent": "Aplikacja o nic nie pyta Presidio."
+          "sent": "Artykuły, rozwiązania i wyszukiwania bazy wiedzy oraz, gdy ślady aplikacji są włączone, teksty jej odcinków śladu, żeby zamaskować w nich dane osobowe. Pytania i wyniki narzędzi nie są wysyłane.",
+          "knowledgeOnly": "Tylko artykuły, rozwiązania i wyszukiwania bazy wiedzy, maskowane przed zamianą na wektory. Pytania czatu i wyniki narzędzi tu nie trafiają."
         },
         "appToLitellm": {
-          "placeholders": "Osoby, które zna aplikacja, jako znaczniki, np. <PERSON_1>; reszta bez zmian, tak jak napisali ją klienci.",
-          "asWritten": "Nazwiska i inne dane osobowe bez zmian, tak jak napisali je klienci."
+          "placeholders": "Osoby, które zna aplikacja, jako znaczniki, np. <PERSON_1>; reszta bez zmian, tak jak napisali ją klienci. Teksty bazy wiedzy do zamiany na wektory idą zamaskowane.",
+          "asWritten": "Nazwiska i inne dane osobowe bez zmian, tak jak napisali je klienci. Teksty bazy wiedzy do zamiany na wektory nadal idą zamaskowane."
         },
         "appToPhoenix": {
           "notSent": "Aplikacja nie wysyła odcinków śladu.",
@@ -292,6 +312,9 @@
           "placeholdersOrFallback": "Osoby jako znaczniki. Guardrail maskuje adresy e-mail, numery telefonów, IBAN i PESEL, a numer karty powoduje odrzucenie żądania. Gdy dostawca modelu zawiedzie, to samo żądanie trafia do dostawcy modelu zapasowego.",
           "namesAsWritten": "Nazwiska bez zmian. Guardrail maskuje adresy e-mail, numery telefonów, IBAN i PESEL, a numer karty powoduje odrzucenie żądania.",
           "namesAsWrittenOrFallback": "Nazwiska bez zmian. Guardrail maskuje adresy e-mail, numery telefonów, IBAN i PESEL, a numer karty powoduje odrzucenie żądania. Gdy dostawca modelu zawiedzie, to samo żądanie trafia do dostawcy modelu zapasowego."
+        },
+        "litellmToEmbedding": {
+          "masked": "Artykuły, rozwiązania i wyszukiwania bazy wiedzy, z danymi osobowymi zastąpionymi ich typem, np. <PHONE_NUMBER>, niezależnie od przełączników."
         },
         "litellmToPhoenix": {
           "sent": "Każde wywołanie modelu w takiej postaci, w jakiej dostał je dostawca."

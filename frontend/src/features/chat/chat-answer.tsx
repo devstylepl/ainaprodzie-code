@@ -1,72 +1,62 @@
+import { useContext, useMemo } from 'react'
 import { Box, Link } from '@chakra-ui/react'
-import type { Element, ElementContent, Root, RootContent } from 'hast'
 import Markdown, { type Components } from 'react-markdown'
 import { Link as RouterLink } from 'react-router'
-import remarkGfm from 'remark-gfm'
+import { Prose } from '../../components/ui/prose.tsx'
+import { answerPlugins } from './answer-links.ts'
+import { CitationContext, type CitationLinks } from './chat-citations.ts'
 import { REFERENCE_LINK_STYLE } from '../tickets/reference-style.ts'
 import { caretBlink } from './chat-motion.ts'
-import { REFERENCE } from './ticket-references.ts'
-
-function ticketLink(reference: string): Element {
-  return {
-    type: 'element',
-    tagName: 'a',
-    properties: { href: `/tickets/${reference}` },
-    children: [{ type: 'text', value: reference }],
-  }
-}
-
-function linkify(value: string): ElementContent[] {
-  const nodes: ElementContent[] = []
-  let start = 0
-  for (const match of value.matchAll(REFERENCE)) {
-    if (match.index > start) nodes.push({ type: 'text', value: value.slice(start, match.index) })
-    nodes.push(ticketLink(match[0]))
-    start = match.index + match[0].length
-  }
-  if (start < value.length) nodes.push({ type: 'text', value: value.slice(start) })
-  return nodes
-}
-
-// GFM's footnote section brings an English "Footnotes" heading (styled by a
-// class this app does not define) and "↩" back-references, both links once
-// unwrapped would leave as stray text.
-const isFootnoteChrome = (node: Element) =>
-  node.properties.dataFootnoteBackref !== undefined || node.properties.id === 'footnote-label'
 
 /**
- * The model's links and images go (a link keeps its text), GFM's autolinked
- * addresses included, and every ticket reference left in the text becomes a
- * link to the ticket view. So each link in the answer is one the SPA made, and
- * none points off the app. The ticket view checks visibility, so a link to a
- * ticket the reader may not see is a 404.
+ * A citation: `[2]` in the text, named "Source 2: …" for a screen reader. It
+ * is an in-page link, so the history and the router stay out of it; following
+ * it moves the focus to the source's row. Pointing at it or focusing it marks
+ * the row. Its padding makes the target about 24px each way, past the 19px
+ * of `[2]`, and keeps citations written side by side (`[1][2]`) apart; the
+ * end margin takes the trailing half back, so punctuation still follows `]`.
  */
-function rewrite<T extends RootContent>(nodes: T[]): T[] {
-  return nodes.flatMap((node): T[] => {
-    if (node.type === 'text') return linkify(node.value) as T[]
-    if (node.type !== 'element') return [node]
-    if (node.tagName === 'img' || isFootnoteChrome(node)) return []
-    const children = rewrite(node.children)
-    return node.tagName === 'a' ? (children as T[]) : [{ ...node, children }]
-  })
+function CitationLink(props: { number: number; href: string; label: string }) {
+  const links = useContext(CitationContext)
+  const { number } = props
+  return (
+    <Link
+      href={props.href}
+      aria-label={props.label}
+      data-citation={number}
+      color="accent.fg"
+      textDecoration="underline"
+      textUnderlineOffset="2px"
+      px="4px"
+      py="2px"
+      me="-4px"
+      onClick={(event) => {
+        event.preventDefault()
+        links?.onFollow(number)
+      }}
+      onPointerEnter={() => links?.onPreview(number)}
+      onPointerLeave={() => links?.onPreview(null)}
+      onFocus={() => links?.onPreview(number)}
+      onBlur={() => links?.onPreview(null)}
+    >
+      [{number}]
+    </Link>
+  )
 }
-
-function rehypeTicketLinks() {
-  return (tree: Root) => {
-    tree.children = rewrite(tree.children)
-  }
-}
-
-const REMARK_PLUGINS = [remarkGfm]
-const REHYPE_PLUGINS = [rehypeTicketLinks]
 
 const COMPONENTS: Components = {
-  a: ({ href, children }) => (
-    // Every link is a ticket reference, so it reads as the queue's reference numbers do.
-    <Link asChild {...REFERENCE_LINK_STYLE}>
-      <RouterLink to={href ?? '/'}>{children}</RouterLink>
-    </Link>
-  ),
+  a: ({ node, href, children, ...rest }) => {
+    const citation = node?.properties.dataCitation
+    if (typeof citation === 'number' && href !== undefined) {
+      return <CitationLink number={citation} href={href} label={String(rest['aria-label'] ?? '')} />
+    }
+    // Every other link is a ticket reference, so it reads as the queue's reference numbers do.
+    return (
+      <Link asChild {...REFERENCE_LINK_STYLE}>
+        <RouterLink to={href ?? '/'}>{children}</RouterLink>
+      </Link>
+    )
+  },
   // A wide table scrolls inside the answer instead of widening the panel.
   table: ({ children }) => (
     <Box data-scroll="x" overflowX="auto" maxW="full">
@@ -100,62 +90,36 @@ export function ChatAnswer(props: {
   writing?: boolean
   tone?: 'answer' | 'reasoning'
   compact?: boolean
+  /** The sources the answer can cite, once their rows are on screen; until then `[n]` stays text. */
+  citations?: CitationLinks
 }) {
+  const { citations } = props
   const reasoning = props.tone === 'reasoning'
+  const plugins = useMemo(() => answerPlugins(citations?.targets), [citations?.targets])
   return (
-    <Box
+    <Prose
       data-writing={props.writing ? '' : undefined}
       fontSize={reasoning ? '13px' : '14px'}
       lineHeight={reasoning ? '20px' : '1.55'}
       color={reasoning ? 'fg.muted' : undefined}
-      overflowWrap="anywhere"
       css={{
         '&[data-writing] > :is(p, h1, h2, h3, h4, blockquote):last-child::after': CARET,
         '&[data-writing] > :is(ul, ol):last-child > li:last-child::after': CARET,
         '& > * + *': { mt: props.compact ? '0' : '8px' },
-        '& ul, & ol': { ps: '20px' },
-        '& ul': { listStyleType: 'disc' },
-        '& ol': { listStyleType: 'decimal' },
-        '& li + li': { mt: props.compact ? '0' : '2px' },
-        '& code': {
-          bg: 'bg.muted',
-          borderRadius: 'stamp',
-          px: '4px',
-          fontFamily: 'mono',
-          fontSize: '13px',
-        },
+        ...(props.compact ? { '& li + li': { mt: '0' } } : {}),
         '& h1, & h2, & h3, & h4': { fontWeight: 'bold', fontSize: reasoning ? '13px' : '15px' },
-        '& table': { borderCollapse: 'collapse', fontSize: '13px', minW: 'full' },
-        '& th, & td': {
-          borderWidth: '1px',
-          borderColor: 'border',
-          px: '8px',
-          py: '4px',
-          textAlign: 'start',
-          verticalAlign: 'top',
-          overflowWrap: 'normal',
-        },
-        // The ticket table's header: mono capitals in Ink 2 on a Card.
-        '& th': {
-          bg: 'bg.subtle',
-          color: 'fg.muted',
-          fontFamily: 'mono',
-          fontSize: '11px',
-          fontWeight: '600',
-          letterSpacing: '0.06em',
-          textTransform: 'uppercase',
-          whiteSpace: 'nowrap',
-        },
       }}
     >
-      <Markdown
-        skipHtml
-        remarkPlugins={REMARK_PLUGINS}
-        rehypePlugins={REHYPE_PLUGINS}
-        components={COMPONENTS}
-      >
-        {props.text}
-      </Markdown>
-    </Box>
+      <CitationContext.Provider value={citations ?? null}>
+        <Markdown
+          skipHtml
+          remarkPlugins={plugins.remarkPlugins}
+          rehypePlugins={plugins.rehypePlugins}
+          components={COMPONENTS}
+        >
+          {props.text}
+        </Markdown>
+      </CitationContext.Provider>
+    </Prose>
   )
 }

@@ -6,12 +6,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -19,11 +22,17 @@ import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.observation.ChatModelObservationContext;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.ai.embedding.EmbeddingRequest;
+import org.springframework.ai.embedding.EmbeddingResponse;
+import org.springframework.ai.openai.OpenAiEmbeddingModel;
 import org.springframework.ai.tool.observation.ToolCallingObservationContext;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
@@ -33,6 +42,7 @@ import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 import org.yaml.snakeyaml.Yaml;
 
+import app.retrofit.personaldata.PresidioContainers;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
@@ -43,8 +53,8 @@ import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
 ///
 /// Presidio's analyzer and anonymizer run with the images of `compose.yaml` too, for the app and for LiteLLM's
 /// guardrail behind it (chat ADRs 0007 and 0017), and an in-memory exporter collects what would leave the app: being a
-/// `SpanExporter` bean, it sits behind the real [MaskingSpanExporter] and [PresidioMasker], as the OTLP exporter does
-/// (chat ADR 0007).
+/// `SpanExporter` bean, it sits behind the real [MaskingSpanExporter] and Presidio, as the OTLP exporter does (chat ADR
+/// 0007).
 @TestConfiguration(proxyBeanMethods = false)
 @Import(AnsweringModelRecorder.Wiring.class)
 class ChatEvalConfiguration {
@@ -52,24 +62,7 @@ class ChatEvalConfiguration {
 	/// Keep in sync with the image in compose.yaml.
 	static final String LITELLM_IMAGE = "ghcr.io/berriai/litellm:v1.108.8";
 
-	/// Keep in sync with the image in compose.yaml.
-	static final String PRESIDIO_ANALYZER_IMAGE = "ghcr.io/data-privacy-stack/presidio-analyzer:2.2.365";
-
-	/// Keep in sync with the image in compose.yaml.
-	static final String PRESIDIO_ANONYMIZER_IMAGE = "ghcr.io/data-privacy-stack/presidio-anonymizer:2.2.365";
-
 	static final Path LITELLM_CONFIG = Path.of("litellm", "config.yaml");
-
-	/// The recognizers of the guardrail, where `config.yaml` reads them in the container, as `compose.yaml` mounts them.
-	private static final Path PRESIDIO_RECOGNIZERS = Path.of("litellm", "presidio-recognizers.json");
-
-	private static final String CONTAINER_RECOGNIZERS = "/app/presidio-recognizers.json";
-
-	/// The analyzer's recognizers in place of its defaults, the PESEL among them (chat ADR 0017), as `compose.yaml`
-	/// mounts them.
-	private static final Path ANALYZER_RECOGNIZERS = Path.of("presidio", "recognizers.yaml");
-
-	private static final String CONTAINER_ANALYZER_RECOGNIZERS = "/app/recognizers.yaml";
 
 	/// The tracing callback `config.yaml` loads from beside itself (chat ADR 0014), as `compose.yaml` mounts it. With no
 	/// Phoenix here, its spans are dropped.
@@ -77,22 +70,11 @@ class ChatEvalConfiguration {
 
 	private static final String CONTAINER_PHOENIX_CALLBACK = "/app/phoenix_callback.py";
 
-	/// The guardrail's class `config.yaml` names (chat ADR 0017), as `compose.yaml` mounts it.
-	private static final Path PERSONAL_DATA_GUARDRAIL = Path.of("litellm", "personal_data_guardrail.py");
-
-	private static final String CONTAINER_PERSONAL_DATA_GUARDRAIL = "/app/personal_data_guardrail.py";
-
-	private static final String ANALYZER_HOST = "presidio-analyzer";
-
-	private static final String ANONYMIZER_HOST = "presidio-anonymizer";
-
 	private static final String ENVIRONMENT_REFERENCE = "os.environ/";
 
 	static final String MASTER_KEY = "sk-retrofit-eval";
 
 	private static final int PORT = 4000;
-
-	static final int PRESIDIO_PORT = 3000;
 
 	/// LiteLLM reaches Presidio by the names of `compose.yaml` on this network.
 	private final Network network = Network.newNetwork();
@@ -106,49 +88,53 @@ class ChatEvalConfiguration {
 	/// the settings page; the evaluations store this one there before every case.
 	static final String CHAT_MODEL = "${CHAT_MODEL:chat-gemini}";
 
-	/// LiteLLM gets the keys of the alias the chat names (`CHAT_MODEL`) and of the judge's, so an evaluation runs on
-	/// whichever providers they point at. A missing key fails the run: skipping would report an evaluation nobody ran
-	/// as green.
+	/// LiteLLM gets the keys of the alias the chat names (`CHAT_MODEL`), of the embedding alias the knowledge base
+	/// searches through and of the judge's, so an evaluation runs on whichever providers they point at.
 	@Bean
 	GenericContainer<?> litellmContainer(@Value(CHAT_MODEL) String alias,
-			@Value(JUDGE_MODEL) String judgeAlias, GenericContainer<?> presidioAnalyzerContainer,
-			GenericContainer<?> presidioAnonymizerContainer) throws IOException {
+			@Value("${spring.ai.openai.embedding.model}") String embeddingAlias, @Value(JUDGE_MODEL) String judgeAlias,
+			GenericContainer<?> presidioAnalyzerContainer, GenericContainer<?> presidioAnonymizerContainer)
+			throws IOException {
 		var container = litellm(MountableFile.forHostPath(LITELLM_CONFIG), network)
 				.dependsOn(presidioAnalyzerContainer, presidioAnonymizerContainer)
 				// A local model runs on the host, as in compose.yaml.
 				.withExtraHost("host.docker.internal", "host-gateway");
-		var config = Files.readString(LITELLM_CONFIG);
-		for (var model : List.of(alias, judgeAlias)) {
+		providerKeys(Files.readString(LITELLM_CONFIG), List.of(alias, embeddingAlias, judgeAlias), System::getenv)
+				.forEach(container::withEnv);
+		return container;
+	}
+
+	/// LiteLLM with `config`, the tracing callback, and what its guardrail needs on `network`
+	/// ([PresidioContainers#guarding]).
+	static GenericContainer<?> litellm(Transferable config, Network network) {
+		return PresidioContainers.guarding(new GenericContainer<>(DockerImageName.parse(LITELLM_IMAGE))
+				.withCopyToContainer(config, "/app/config.yaml")
+				.withCopyFileToContainer(MountableFile.forHostPath(PHOENIX_CALLBACK), CONTAINER_PHOENIX_CALLBACK)
+				.withCommand("--config", "/app/config.yaml", "--port", String.valueOf(PORT))
+				.withEnv("LITELLM_MASTER_KEY", MASTER_KEY)
+				.withExposedPorts(PORT)
+				.waitingFor(Wait.forHttp("/health/readiness").forStatusCode(200))
+				.withStartupTimeout(Duration.ofMinutes(3)), network);
+	}
+
+	/// The provider keys of the aliases, by the environment variable each is read from. A missing key fails the run:
+	/// skipping would report an evaluation nobody ran as green, and a key missing for the embedding alias alone would
+	/// only show as a failed knowledge import in the log.
+	static Map<String, String> providerKeys(String config, List<String> aliases,
+			Function<String, @Nullable String> environment) {
+		var keys = new LinkedHashMap<String, String>();
+		for (var model : aliases) {
 			for (var variable : providerKeyVariables(config, model)) {
-				var key = System.getenv(variable);
+				var key = environment.apply(variable);
 				if (key == null || key.isBlank()) {
 					throw new IllegalStateException(variable + " is not set. The evaluations call the model " + model
 							+ " through LiteLLM and need its provider key: export " + variable
 							+ " and run them again.");
 				}
-				container.withEnv(variable, key);
+				keys.put(variable, key);
 			}
 		}
-		return container;
-	}
-
-	/// LiteLLM with `config`, the guardrail's recognizers, the tracing callback, and the Presidio of `network` for the guardrail, as
-	/// `compose.yaml` runs it; [#presidio] on that network answers it.
-	static GenericContainer<?> litellm(Transferable config, Network network) {
-		return new GenericContainer<>(DockerImageName.parse(LITELLM_IMAGE))
-				.withCopyToContainer(config, "/app/config.yaml")
-				.withCopyFileToContainer(MountableFile.forHostPath(PRESIDIO_RECOGNIZERS), CONTAINER_RECOGNIZERS)
-				.withCopyFileToContainer(MountableFile.forHostPath(PHOENIX_CALLBACK), CONTAINER_PHOENIX_CALLBACK)
-				.withCopyFileToContainer(MountableFile.forHostPath(PERSONAL_DATA_GUARDRAIL),
-						CONTAINER_PERSONAL_DATA_GUARDRAIL)
-				.withCommand("--config", "/app/config.yaml", "--port", String.valueOf(PORT))
-				.withEnv("LITELLM_MASTER_KEY", MASTER_KEY)
-				.withEnv("PRESIDIO_ANALYZER_API_BASE", "http://" + ANALYZER_HOST + ":" + PRESIDIO_PORT)
-				.withEnv("PRESIDIO_ANONYMIZER_API_BASE", "http://" + ANONYMIZER_HOST + ":" + PRESIDIO_PORT)
-				.withNetwork(network)
-				.withExposedPorts(PORT)
-				.waitingFor(Wait.forHttp("/health/readiness").forStatusCode(200))
-				.withStartupTimeout(Duration.ofMinutes(3));
+		return keys;
 	}
 
 	/// The environment variables the alias's entries in LiteLLM's `config.yaml` read (`os.environ/...`), such as
@@ -203,35 +189,12 @@ class ChatEvalConfiguration {
 
 	@Bean
 	GenericContainer<?> presidioAnalyzerContainer() {
-		return presidioAnalyzer(network);
+		return PresidioContainers.analyzer(network);
 	}
 
 	@Bean
 	GenericContainer<?> presidioAnonymizerContainer() {
-		return presidioAnonymizer(network);
-	}
-
-	static GenericContainer<?> presidioAnalyzer(Network network) {
-		return presidioAnalyzer().withNetwork(network).withNetworkAliases(ANALYZER_HOST);
-	}
-
-	static GenericContainer<?> presidioAnalyzer() {
-		return presidio(PRESIDIO_ANALYZER_IMAGE)
-				.withCopyFileToContainer(MountableFile.forHostPath(ANALYZER_RECOGNIZERS), CONTAINER_ANALYZER_RECOGNIZERS)
-				.withEnv("RECOGNIZER_REGISTRY_CONF_FILE", CONTAINER_ANALYZER_RECOGNIZERS);
-	}
-
-	static GenericContainer<?> presidioAnonymizer(Network network) {
-		return presidio(PRESIDIO_ANONYMIZER_IMAGE).withNetwork(network).withNetworkAliases(ANONYMIZER_HOST);
-	}
-
-	/// Without the control socket, as in compose.yaml: gunicorn 25 in these images starts it in a thread that may hold
-	/// stderr's lock when the worker is forked, and the worker then hangs on its first log line.
-	static GenericContainer<?> presidio(String image) {
-		return new GenericContainer<>(DockerImageName.parse(image))
-				.withEnv("GUNICORN_CMD_ARGS", "--no-control-socket")
-				.withExposedPorts(PRESIDIO_PORT)
-				.waitingFor(Wait.forHttp("/health").forStatusCode(200).withStartupTimeout(Duration.ofSeconds(60)));
+		return PresidioContainers.anonymizer(network);
 	}
 
 	@Bean
@@ -240,9 +203,8 @@ class ChatEvalConfiguration {
 		return registry -> {
 			registry.add("spring.ai.openai.base-url", () -> litellmUrl(litellmContainer));
 			registry.add("spring.ai.openai.api-key", () -> MASTER_KEY);
-			registry.add("retrofit.chat.presidio.analyzer-url", () -> url(presidioAnalyzerContainer, PRESIDIO_PORT));
-			registry.add("retrofit.chat.presidio.anonymizer-url",
-					() -> url(presidioAnonymizerContainer, PRESIDIO_PORT));
+			registry.add("retrofit.presidio.analyzer-url", () -> PresidioContainers.url(presidioAnalyzerContainer));
+			registry.add("retrofit.presidio.anonymizer-url", () -> PresidioContainers.url(presidioAnonymizerContainer));
 		};
 	}
 
@@ -267,6 +229,12 @@ class ChatEvalConfiguration {
 	@Bean
 	ModelRequestRecorder modelRequestRecorder() {
 		return new ModelRequestRecorder();
+	}
+
+	@Bean
+	@Primary
+	EmbeddingOutage embeddingOutage(OpenAiEmbeddingModel embeddingModel) {
+		return new EmbeddingOutage(embeddingModel);
 	}
 
 	/// One tool call as the model asked for it, and what the tool answered.
@@ -375,6 +343,58 @@ class ChatEvalConfiguration {
 			cacheWriteTokens.set(0);
 			outputTokens.set(0);
 			calls.clear();
+		}
+
+	}
+
+	/// The app's embedding model, which fails while a case asks its question through [#during], as it fails when
+	/// LiteLLM's provider is down: the search of the knowledge base throws, and the model reads
+	/// [ChatConfiguration#KNOWLEDGE_FAILURE]. The embedding model fails rather than Presidio, whose outage ends the
+	/// question at the gateway (chat ADR 0009). It is a bean of the context the evaluations share, because a spy of
+	/// one class would start a context and its containers for that class alone. A scheduled import that embeds
+	/// meanwhile stops at its source and takes it up on its next run.
+	static final class EmbeddingOutage implements EmbeddingModel {
+
+		private final EmbeddingModel embeddingModel;
+
+		private volatile boolean failing;
+
+		EmbeddingOutage(EmbeddingModel embeddingModel) {
+			this.embeddingModel = embeddingModel;
+		}
+
+		/// What `question` returns, asked while every embedding fails.
+		<T> T during(Supplier<T> question) {
+			failing = true;
+			try {
+				return question.get();
+			}
+			finally {
+				failing = false;
+			}
+		}
+
+		@Override
+		public EmbeddingResponse call(EmbeddingRequest request) {
+			failWhileSwitchedOff();
+			return embeddingModel.call(request);
+		}
+
+		@Override
+		public float[] embed(Document document) {
+			failWhileSwitchedOff();
+			return embeddingModel.embed(document);
+		}
+
+		@Override
+		public int dimensions() {
+			return embeddingModel.dimensions();
+		}
+
+		private void failWhileSwitchedOff() {
+			if (failing) {
+				throw new IllegalStateException("The case switched the embedding model off");
+			}
 		}
 
 	}

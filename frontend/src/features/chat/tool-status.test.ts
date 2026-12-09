@@ -124,6 +124,20 @@ describe('toolStatus', () => {
     expect(statusIn('pl', 'assignTicket', {})).toEqual({ action: 'Przypisuję zgłoszenie' })
   })
 
+  it('shows the query of a knowledge base search, in both languages', () => {
+    expect(statusIn('en', 'searchKnowledge', { query: 'change the plan' })).toEqual({
+      action: 'Searching the knowledge base',
+      detail: '“change the plan”',
+    })
+    expect(statusIn('pl', 'searchKnowledge', { query: 'change the plan' })).toEqual({
+      action: 'Przeszukuję bazę wiedzy',
+      detail: '„change the plan”',
+    })
+    expect(statusIn('en', 'searchKnowledge', {})).toEqual({
+      action: 'Searching the knowledge base',
+    })
+  })
+
   it('shows values newer than the bundle raw and skips arguments of the wrong shape', () => {
     expect(
       statusIn('en', 'searchTickets', {

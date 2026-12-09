@@ -19,10 +19,10 @@ spring:
       # Session tables are owned by Liquibase (db-202610071200-spring-session.yaml).
       initialize-schema: never
   ai:
-    # The chat uses only a chat model; the OpenAI starter would otherwise create its embedding, image, audio,
-    # moderation and decision models too.
+    # The chat uses a chat model and the knowledge base an embedding model; the OpenAI starter would otherwise create
+    # its image, audio, moderation and decision models too.
     model:
-      embedding: none
+      embedding: openai
       image: none
       audio:
         speech: none
@@ -41,6 +41,12 @@ spring:
       # and its retry fits into one call of the app. It bounds the SDK's own retry too: after LiteLLM's timeout at about
       # 31s the retry has the few seconds left. A local model that reasons before it answers may need longer.
       timeout: ${CHAT_MODEL_TIMEOUT:35s}
+      # The knowledge base's embeddings (knowledge ADR 0004). The alias in litellm/config.yaml fixes the model and its
+      # 768 dimensions, the size of knowledge_chunk.embedding, so the request names no dimensions of its own.
+      embedding:
+        model: embedding
+        # The OpenAI SDK asks for base64 by default, which LiteLLM refuses for Gemini.
+        encoding-format: float
     tools:
       limits:
         # At most 6 tool calls per question. The next one ends the turn, which the chat answers as failed: a model
@@ -67,6 +73,12 @@ retrofit:
   # application*.yml with @..@ delimiters, so this must stay quoted: an
   # unquoted @ is not a valid YAML plain scalar.
   api-version: "@project.version@"
+  # Presidio masks the chat's texts in its traces before they leave the app (chat ADR 0007), finds the personal data
+  # the chat's model reads as pseudonyms (chat ADR 0009) and masks every text the knowledge base embeds (knowledge ADR
+  # 0004). No defaults, like the datasource.
+  presidio:
+    analyzer-url: ${PRESIDIO_ANALYZER_URL}
+    anonymizer-url: ${PRESIDIO_ANONYMIZER_URL}
   chat:
     # The LiteLLM aliases support staff choose the chat's model from on the settings page; each must be in
     # litellm/config.yaml. Until someone chooses, the chat uses chat-gemini, the default of the stored setting.
@@ -84,11 +96,25 @@ retrofit:
     # (chat ADR 0005). Longer than turn-timeout and the 15 minutes a proposed action waits for its decision together,
     # so neither a turn still streaming nor a card still waiting is forgotten as idle (chat ADR 0012).
     conversation-idle-timeout: ${CHAT_CONVERSATION_IDLE_TIMEOUT:30m}
-    # Presidio masks the chat's texts in its traces before they leave the app (chat ADR 0007). No defaults, like the
-    # datasource.
-    presidio:
-      analyzer-url: ${PRESIDIO_ANALYZER_URL}
-      anonymizer-url: ${PRESIDIO_ANONYMIZER_URL}
+  knowledge:
+    # The provider model behind the alias embedding in litellm/config.yaml, which every chunk names: LiteLLM reports
+    # only the alias. A chunk embedded by another model is embedded again by the next import (knowledge ADR 0004).
+    embedding-model: ${EMBEDDING_MODEL:gemini-embedding-2}
+    import:
+      # The import runs in the background when the app starts, then this long after each run ends (knowledge ADR 0003).
+      interval: ${KNOWLEDGE_IMPORT_INTERVAL:5m}
+    search:
+      # The largest cosine distance (0 to 2) between a query and a chunk the search returns; with none within it, the
+      # search finds nothing (knowledge ADR 0006). Calibrated by KnowledgeRetrievalEval for gemini-embedding-2
+      # (knowledge ADR 0008): the largest hundredth below the nearest chunk to a question the corpus cannot answer
+      # ("Can I use the mobile app offline?", 0.364). Another embedding model needs a new run and a new value.
+      max-distance: ${KNOWLEDGE_MAX_DISTANCE:0.36}
+      # The largest cosine distance of a close match; a chunk beyond it is a loose match, and a search whose nearest
+      # chunk is loose says so on the knowledge page (knowledge ADR 0011). Calibrated on the same run: above the
+      # nearest expected chunk of every English query (0.07 to 0.28), below the loose results (0.33 to 0.36).
+      close-distance: ${KNOWLEDGE_CLOSE_DISTANCE:0.30}
+      # The most chunks one search returns.
+      limit: 5
 
 server:
   shutdown: graceful
@@ -167,11 +193,10 @@ spring:
       api-key: ${LITELLM_KEY:sk-retrofit-app-key}
 
 retrofit:
-  chat:
-    # Presidio from compose.yaml.
-    presidio:
-      analyzer-url: ${PRESIDIO_ANALYZER_URL:http://localhost:5002}
-      anonymizer-url: ${PRESIDIO_ANONYMIZER_URL:http://localhost:5001}
+  # Presidio from compose.yaml.
+  presidio:
+    analyzer-url: ${PRESIDIO_ANALYZER_URL:http://localhost:5002}
+    anonymizer-url: ${PRESIDIO_ANONYMIZER_URL:http://localhost:5001}
 
 management:
   opentelemetry:
@@ -205,17 +230,23 @@ spring:
     model:
       # No model and no key in the regular tests: the chat's test configuration provides a scripted ChatModel.
       chat: none
+      # Likewise no embedding model: a regular test that embeds brings its own.
+      embedding: none
 
 retrofit:
+  # Never called: the regular tests' configuration replaces Presidio with a stub masker.
+  presidio:
+    analyzer-url: ${PRESIDIO_ANALYZER_URL:http://localhost:5002}
+    anonymizer-url: ${PRESIDIO_ANONYMIZER_URL:http://localhost:5001}
   chat:
     # Short, so the suite that waits for it stays fast; a scripted turn takes milliseconds.
     turn-timeout: 3s
     # Fixed, so a suite that stops a turn on it names its calls' costs against it.
     turn-budget: 0.01
-    # Never called: the chat's test configuration replaces Presidio with a stub masker.
-    presidio:
-      analyzer-url: ${PRESIDIO_ANALYZER_URL:http://localhost:5002}
-      anonymizer-url: ${PRESIDIO_ANONYMIZER_URL:http://localhost:5001}
+  knowledge:
+    import:
+      # No model in the regular tests: the knowledge base's tests build their own import with a stub model and masker.
+      enabled: false
 
 management:
   tracing:

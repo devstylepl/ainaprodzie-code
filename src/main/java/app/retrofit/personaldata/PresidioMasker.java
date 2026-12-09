@@ -1,4 +1,4 @@
-package app.retrofit.chat;
+package app.retrofit.personaldata;
 
 import java.io.IOException;
 import java.net.URI;
@@ -15,9 +15,10 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/// Presidio, for the traces. Its analyzer finds the personal data in a text and its anonymizer replaces each finding
-/// with its type in angle brackets, such as `<EMAIL_ADDRESS>` (chat ADR 0007). What it asks for, the entities, the
-/// recognizers and the operator, comes from [PresidioRequests]. Each text gets [#TIMEOUT] for its calls.
+/// Presidio, for the traces and for the knowledge base. Its analyzer finds the personal data in a text and its
+/// anonymizer replaces each finding with its type in angle brackets, such as `<EMAIL_ADDRESS>` (chat ADR 0007,
+/// knowledge ADR 0004). What it asks for, the entities, the recognizers and the operator, comes from
+/// [PresidioRequests]. Each text gets [#TIMEOUT] for its calls.
 ///
 /// It calls Presidio with a plain `HttpClient`, not with a client Spring observes: masking runs while spans are
 /// exported, and an observed call would make new spans to export.
@@ -65,6 +66,11 @@ final class PresidioMasker implements PersonalDataMasker {
 		return maskedText.asString();
 	}
 
+	@Override
+	public String version() {
+		return "presidio-" + requests.version();
+	}
+
 	private JsonNode analyze(String text, Instant deadline) {
 		return post(analyzer, withText(requests.analyzer(), text), deadline);
 	}
@@ -88,7 +94,8 @@ final class PresidioMasker implements PersonalDataMasker {
 		try {
 			var response = http.send(request, HttpResponse.BodyHandlers.ofString());
 			if (response.statusCode() != 200) {
-				throw new MaskingUnavailable("Presidio answered " + response.statusCode() + " at " + uri, null);
+				throw new MaskerAnswered("Presidio answered " + response.statusCode() + " at " + uri,
+						response.statusCode());
 			}
 			return json.readTree(response.body());
 		}

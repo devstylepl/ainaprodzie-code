@@ -24,6 +24,7 @@ const TERMS = {
   appToPhoenix: 'App → Phoenix',
   litellmToPresidio: 'LiteLLM → Presidio',
   litellmToProvider: 'LiteLLM → Model provider',
+  litellmToEmbedding: 'LiteLLM → Embedding model',
   litellmToPhoenix: 'LiteLLM → Phoenix',
 }
 
@@ -34,26 +35,31 @@ const NAMES_TO_PROVIDER = `Names as written. The guardrail masks ${GUARDRAIL} th
 
 const SPANS_TO_PRESIDIO = [
   'Sent',
-  "The texts of the app's spans, while app traces are on, to mask the personal data in them. Questions and tool results are not sent.",
+  "The knowledge base's articles, resolutions and searches and, while app traces are on, the texts of the app's spans, to mask the personal data in them. Questions and tool results are not sent.",
 ]
 
-const NOTHING_TO_PRESIDIO = ['Not sent', 'The app asks Presidio nothing.']
+const KNOWLEDGE_TO_PRESIDIO = [
+  'Sent',
+  "Only the knowledge base's articles, resolutions and searches, masked before they are embedded. The chat's questions and tool results stay out.",
+]
 
 /** What the hops that depend on the Presidio switch alone say, switch on. */
 const MASKING = {
   appToLitellm: [
     'Placeholders',
-    'The people the app knows as placeholders such as <PERSON_1>, everything else as the customers wrote it.',
+    "The people the app knows as placeholders such as <PERSON_1>, everything else as the customers wrote it. The knowledge base's texts to embed go masked.",
   ],
   litellmToProvider: ['Placeholders', PLACEHOLDERS_TO_PROVIDER],
   litellmToPhoenix: ['Placeholders', 'Each model call, as the provider received it.'],
 }
 
-/** The same hops, switch off: names reach the model provider and Phoenix as written. */
+/**
+ * The same hops, switch off: names reach the model provider and Phoenix as written.
+ */
 const NOT_MASKING = {
   appToLitellm: [
     'As written',
-    'Names and other personal data included, as the customers wrote them.',
+    "Names and other personal data included, as the customers wrote them. The knowledge base's texts to embed still go masked.",
   ],
   litellmToProvider: ['Names as written', NAMES_TO_PROVIDER],
   litellmToPhoenix: ['Names as written', 'Each model call, as the provider received it.'],
@@ -68,6 +74,11 @@ const APP_SPANS = {
 const GUARDRAIL_HOP = [
   'Sent',
   "Every request, before it goes to the provider: LiteLLM's guardrail.",
+]
+
+const EMBEDDING_HOP = [
+  'Masked',
+  "The knowledge base's articles, resolutions and searches, with personal data replaced by its type, such as <PHONE_NUMBER>, whatever the switches say.",
 ]
 
 const SHAPES = {
@@ -86,7 +97,7 @@ describe('DataFlowWindow', () => {
       NOT_MASKING,
       APP_SPANS.off,
       SHAPES.perCall,
-      NOTHING_TO_PRESIDIO,
+      KNOWLEDGE_TO_PRESIDIO,
     ],
     [
       'grouping only',
@@ -94,7 +105,7 @@ describe('DataFlowWindow', () => {
       NOT_MASKING,
       APP_SPANS.off,
       SHAPES.modelCallsOnly,
-      NOTHING_TO_PRESIDIO,
+      KNOWLEDGE_TO_PRESIDIO,
     ],
     [
       'app traces only',
@@ -102,7 +113,7 @@ describe('DataFlowWindow', () => {
       NOT_MASKING,
       APP_SPANS.asWritten,
       SHAPES.withSteps,
-      NOTHING_TO_PRESIDIO,
+      KNOWLEDGE_TO_PRESIDIO,
     ],
     [
       'app traces and grouping',
@@ -110,7 +121,7 @@ describe('DataFlowWindow', () => {
       NOT_MASKING,
       APP_SPANS.asWritten,
       SHAPES.withSteps,
-      NOTHING_TO_PRESIDIO,
+      KNOWLEDGE_TO_PRESIDIO,
     ],
     [
       'Presidio only',
@@ -118,7 +129,7 @@ describe('DataFlowWindow', () => {
       MASKING,
       APP_SPANS.off,
       SHAPES.perCall,
-      NOTHING_TO_PRESIDIO,
+      KNOWLEDGE_TO_PRESIDIO,
     ],
     [
       'Presidio and grouping',
@@ -126,7 +137,7 @@ describe('DataFlowWindow', () => {
       MASKING,
       APP_SPANS.off,
       SHAPES.modelCallsOnly,
-      NOTHING_TO_PRESIDIO,
+      KNOWLEDGE_TO_PRESIDIO,
     ],
     [
       'Presidio and app traces',
@@ -156,6 +167,7 @@ describe('DataFlowWindow', () => {
         expect(shown(hop)).toEqual([TERMS[hop], ...personalData[hop]])
       expect(shown('appToPhoenix')).toEqual([TERMS.appToPhoenix, ...appSpans])
       expect(shown('litellmToPresidio')).toEqual([TERMS.litellmToPresidio, ...GUARDRAIL_HOP])
+      expect(shown('litellmToEmbedding')).toEqual([TERMS.litellmToEmbedding, ...EMBEDDING_HOP])
       expect(shown('phoenix')).toEqual(['In Phoenix', shape])
     },
   )
@@ -184,34 +196,17 @@ describe('DataFlowWindow', () => {
       [...document.querySelectorAll(`[data-edge="${edge}"]`)].map((it) =>
         it.getAttribute('data-sent'),
       )
-    expect(sent('appToPresidio')).toEqual(['false'])
     expect(sent('appToPhoenix')).toEqual(['false', 'false', 'false', 'false'])
     for (const edge of [
+      'appToPresidio',
       'appToLitellm',
       'litellmToPresidio',
       'litellmToProvider',
+      'litellmToEmbedding',
       'litellmToPhoenix',
     ])
       expect(new Set(sent(edge))).toEqual(new Set(['true']))
   })
-
-  it.each([
-    [true, true, 'true'],
-    [true, false, 'false'],
-    [false, true, 'false'],
-    [false, false, 'false'],
-  ])(
-    'draws the edge to Presidio with the app masking %s and exporting its spans %s as sent: %s',
-    (presidioInApp, appTracesExported, sent) => {
-      renderElement(<DataFlowWindow settings={settings(presidioInApp, appTracesExported)} />)
-
-      expect(
-        [...document.querySelectorAll('[data-edge="appToPresidio"]')].map((it) =>
-          it.getAttribute('data-sent'),
-        ),
-      ).toEqual([sent])
-    },
-  )
 
   it('draws every edge sent once Presidio and app traces are on', () => {
     renderElement(<DataFlowWindow settings={settings(true, true)} />)
@@ -232,8 +227,9 @@ describe('DataFlowWindow', () => {
     const undecided = [...document.querySelectorAll('[data-edge]')]
       .filter((it) => it.getAttribute('data-sent') === null)
       .map((it) => it.getAttribute('data-edge'))
-    // LiteLLM's guardrail, the provider and its copy to Phoenix are sent whatever the switches say.
-    expect(new Set(undecided)).toEqual(new Set(['appToPresidio', 'appToLitellm', 'appToPhoenix']))
+    // The knowledge base's masking, LiteLLM's guardrail, the provider, the embedding model and the copy to Phoenix
+    // are sent whatever the switches say.
+    expect(new Set(undecided)).toEqual(new Set(['appToLitellm', 'appToPhoenix']))
   })
 
   it('names its section and gives a screen reader the list while the picture is hidden', () => {
@@ -243,7 +239,7 @@ describe('DataFlowWindow', () => {
     expect(within(section).getByRole('heading', { level: 2 }).textContent).toBe(
       "Where the chat's data goes",
     )
-    expect(within(section).getAllByRole('listitem')).toHaveLength(6)
+    expect(within(section).getAllByRole('listitem')).toHaveLength(7)
     const picture = document.querySelector('[data-edge]')!.closest('[aria-hidden="true"]')!
     expect(picture.textContent).toContain('Runs on this machine')
     expect(within(section).queryByRole('img')).toBeNull()

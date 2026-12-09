@@ -15,7 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import app.retrofit.TestUsers.TestUser;
 import app.retrofit.auth.Role;
-import app.retrofit.chat.ChatTracingTestConfiguration.StubPersonalDataMasker;
+import app.retrofit.personaldata.StubPersonalDataMasker;
 import tools.jackson.databind.JsonNode;
 
 /// The model reads the people the app knows as numbered placeholders, and the user reads them back in full (chat ADR
@@ -38,7 +38,7 @@ class ChatPseudonymTests extends ChatServerContext {
 
 	@AfterEach
 	void resetPresidio() {
-		presidio.failing(false);
+		presidio.reset();
 	}
 
 	@Test

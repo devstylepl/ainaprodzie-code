@@ -4,8 +4,10 @@ import LanguageDetector from 'i18next-browser-languagedetector'
 import { initReactI18next } from 'react-i18next'
 import chatEn from './en/chat.json'
 import commonEn from './en/common.json'
+import knowledgeEn from './en/knowledge.json'
 import chatPl from './pl/chat.json'
 import commonPl from './pl/common.json'
+import knowledgePl from './pl/knowledge.json'
 
 // English is the default locale and Polish its translation. Every namespace of
 // every locale is registered here, at init, never by the feature that uses it
@@ -30,8 +32,8 @@ void i18n
       caches: ['localStorage'],
     },
     resources: {
-      en: { common: commonEn, chat: chatEn },
-      pl: { common: commonPl, chat: chatPl },
+      en: { common: commonEn, chat: chatEn, knowledge: knowledgeEn },
+      pl: { common: commonPl, chat: chatPl, knowledge: knowledgePl },
     },
     interpolation: { escapeValue: false },
   })

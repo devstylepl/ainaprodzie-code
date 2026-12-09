@@ -29,6 +29,8 @@ import org.yaml.snakeyaml.Yaml;
 
 import com.sun.net.httpserver.HttpServer;
 
+import app.retrofit.personaldata.PresidioContainers;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -49,10 +51,10 @@ class PersonalDataGuardrailEval {
 	private static final RecordingProvider PROVIDER = RecordingProvider.start();
 
 	@Container
-	static final GenericContainer<?> ANALYZER = ChatEvalConfiguration.presidioAnalyzer(NETWORK);
+	static final GenericContainer<?> ANALYZER = PresidioContainers.analyzer(NETWORK);
 
 	@Container
-	static final GenericContainer<?> ANONYMIZER = ChatEvalConfiguration.presidioAnonymizer(NETWORK);
+	static final GenericContainer<?> ANONYMIZER = PresidioContainers.anonymizer(NETWORK);
 
 	@Container
 	static final GenericContainer<?> LITELLM = ChatEvalConfiguration

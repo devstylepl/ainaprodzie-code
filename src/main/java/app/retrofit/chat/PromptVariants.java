@@ -15,12 +15,13 @@ import app.retrofit.organization.Caller;
 import tools.jackson.databind.json.JsonMapper;
 
 /// The three prompt variants and which one a question gets: a customer's and support staff's, each with the read
-/// tools and the write tools of that role (chat ADR 0011), and one for both roles with the read tools alone while
-/// support staff have stopped the chat's actions (chat ADR 0022). A tool the model is not given is one no prompt
-/// injection can make it call, and a variant's prompt names no write tool the variant lacks (chat ADR 0024). Each
-/// variant's tools go in a fixed order, sorted by name, so every request of the variant has the same prefix (chat ADR
-/// 0008), and the model reads their results pseudonymized (chat ADR 0009). Each tool counts its call, so the tickets
-/// it returns reach the user under that call (chat ADR 0010).
+/// tools, the search of the knowledge base (knowledge ADR 0005) and the write tools of that role (chat ADR 0011), and
+/// one for both roles with the read tools and the search alone while support staff have stopped the chat's actions
+/// (chat ADR 0022). A tool the model is not given is one no prompt injection can make it call, and a variant's prompt
+/// names no write tool the variant lacks (chat ADR 0024). Each variant's tools go in a fixed order, sorted by name, so
+/// every request of the variant has the same prefix (chat ADR 0008), and the model reads their results pseudonymized
+/// (chat ADR 0009). Each tool counts its call, so the tickets and the sources it returns reach the user under that
+/// call (chat ADR 0010).
 @Component
 class PromptVariants {
 
@@ -36,12 +37,13 @@ class PromptVariants {
 
 	private final PromptVariant stopped;
 
-	PromptVariants(TicketReadTools readTools, TicketWriteTools writeTools, JsonMapper json,
+	PromptVariants(TicketReadTools readTools, KnowledgeTools knowledgeTools, TicketWriteTools writeTools,
+			JsonMapper json,
 			@Value("classpath:prompts/chat-system.st") Resource common,
 			@Value("classpath:prompts/chat-system-customer.st") Resource customerPart,
 			@Value("classpath:prompts/chat-system-support.st") Resource supportPart,
 			@Value("classpath:prompts/chat-system-stopped.st") Resource stoppedPart) {
-		var reads = callbacks(readTools);
+		var reads = Stream.concat(callbacks(readTools).stream(), callbacks(knowledgeTools).stream()).toList();
 		var writes = callbacks(writeTools);
 		var customerWrites = Stream.concat(named(writes, CUSTOMER_WRITES),
 				callbacks(writeTools.customerComment()).stream());

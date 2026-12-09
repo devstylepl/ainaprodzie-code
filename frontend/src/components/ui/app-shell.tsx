@@ -1,36 +1,28 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Box, Button, Flex, Link, SkipNavLink, Text, useBreakpointValue } from '@chakra-ui/react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Outlet, Link as RouterLink, useLocation, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import {
-  useChangeLanguage,
-  useLogout,
-  useSession,
-  type SessionUser,
-} from '../../features/auth/use-auth.ts'
+import { fallbackErrorKey } from '../../api/errors.ts'
+import { useChangeLanguage, useLogout, useSession } from '../../features/auth/use-auth.ts'
 import { CHAT_PANEL_ID, ChatPanel } from '../../features/chat/chat-panel.tsx'
+import { CHAT_INPUT_ID, CHAT_SHORTCUT, isChatShortcut } from '../../features/chat/chat-shortcut.ts'
 import { ServiceFooter } from '../../features/meta/service-footer.tsx'
-import { CallerAffiliation } from '../../features/organization/caller-affiliation.tsx'
-import { Chip } from './chip.tsx'
+import type { AppLanguage } from '../../i18n/index.ts'
+import { AccountMenu, AccountSummary } from './account-menu.tsx'
 import { Lamp } from './lamp.tsx'
 import { LanguageSelector } from './language-selector.tsx'
-
-type Role = SessionUser['roles'][number]
+import { ProblemText } from './problem-text.tsx'
 
 const MAIN_ID = 'main-content'
 
-const ROLE_LABEL_KEYS: Record<Role, string> = {
-  USER: 'shell.roles.USER',
-  SUPPORT: 'shell.roles.SUPPORT',
-}
-
 /**
- * The signed-in frame: app name, the chat toggle, language switch, who is
- * signed in and the way out, over a centred content column and the chat panel
- * (chat ADR 0006). The page scrolls inside the main column, so the panel keeps
- * its height beside it. Mounted inside `SessionGate`, so the session is always
+ * The signed-in frame: app name, navigation, the chat toggle, language switch,
+ * who is signed in and the way out (the last three behind the account menu
+ * below `xl`, as the wordmark and the mono buttons leave them no room at 1024px), over a centred content column and the chat panel (chat ADR
+ * 0006). The page scrolls inside the main column, so the panel keeps its
+ * height beside it. Mounted inside `SessionGate`, so the session is always
  * present by the time it renders.
  */
 export function AppShell() {
@@ -42,14 +34,45 @@ export function AppShell() {
   // Below `lg` the panel covers the page: the page is inert behind it, and
   // following a link closes it to show the ticket.
   const chatCoversPage = useBreakpointValue({ base: true, lg: false }) ?? true
+  // Read on the first render, so a wide window never paints the narrow header first.
+  const wide = useBreakpointValue({ base: false, xl: true }, { ssr: false }) ?? false
+  const phone = useBreakpointValue({ base: true, md: false }, { ssr: false }) ?? true
   const navigate = useNavigate()
-  const onSettings = useLocation().pathname === '/settings'
+  const { pathname } = useLocation()
+  // Where the panel covers the page, any way to another page (the header's
+  // links, Back) closes it, or the new page would open unseen behind it.
+  const [shownPath, setShownPath] = useState(pathname)
+  if (pathname !== shownPath) {
+    setShownPath(pathname)
+    if (chatCoversPage) setChatOpen(false)
+  }
+  // Ctrl+K (⌘K on a Mac) opens the chat with focus in the question box, brings
+  // the focus back to the box from the page, and from the box closes the chat.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isChatShortcut(event)) return
+      event.preventDefault()
+      const input = document.getElementById(CHAT_INPUT_ID)
+      if (!chatOpen) {
+        setChatOpen(true)
+      } else if (input !== null && document.activeElement === input) {
+        setChatOpen(false)
+        chatToggle.current?.focus()
+      } else {
+        input?.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [chatOpen])
   const queryClient = useQueryClient()
   const user = useSession().data
   const logout = useLogout()
   const changeLanguage = useChangeLanguage()
 
   if (!user) return null
+  const support = user.roles.includes('SUPPORT')
+  const onSettings = pathname === '/settings'
 
   // Navigate before clearing: a cleared cache under the still-mounted gate
   // would refetch the session and race the redirect.
@@ -60,6 +83,9 @@ export function AppShell() {
         queryClient.clear()
       },
     })
+
+  const onLanguageChange = (language: AppLanguage) => changeLanguage.mutate(language)
+  const logoutError = logout.error ? t(fallbackErrorKey(logout.error)) : undefined
 
   const closeChat = () => {
     setChatOpen(false)
@@ -75,7 +101,7 @@ export function AppShell() {
   }
 
   return (
-    <Flex direction="column" h="100dvh" bg="bg">
+    <Flex data-app-shell="" direction="column" h="100dvh" bg="bg">
       {/* The first Tab stop: past the header to the page, without a change of URL. */}
       <SkipNavLink
         id={MAIN_ID}
@@ -100,118 +126,125 @@ export function AppShell() {
       >
         {t('shell.skipToContent')}
       </SkipNavLink>
-      <Flex
+      <Box
         as="header"
         flexShrink="0"
-        align="center"
-        wrap="wrap"
-        columnGap={{ base: '8px', sm: '16px' }}
-        rowGap="8px"
         bg="bg"
         borderBottomWidth="ink"
         borderColor="border.control"
         px={{ base: '16px', sm: '24px' }}
-        py="10px"
+        pt="10px"
+        pb={phone ? '4px' : '10px'}
       >
-        <Text
-          fontFamily="heading"
-          fontSize={{ base: '26px', sm: '30px' }}
-          lineHeight="1"
-          textTransform="uppercase"
-          letterSpacing="0.01em"
-          // The name never gives way: where the bar runs out of room its controls wrap under it.
-          flex="1"
-          whiteSpace="nowrap"
-        >
-          <Link
-            asChild
-            color="fg"
-            gap="10px"
-            borderRadius="control"
-            _hover={{ textDecoration: 'none' }}
-            _focusVisible={{ outline: '2px solid', outlineColor: 'accent.focusRing' }}
+        <Flex align="center" gap={{ base: '8px', sm: '16px' }}>
+          {/* The product name never gives way: the account button truncates the user's name first. */}
+          <Text
+            fontFamily="heading"
+            fontSize={{ base: '26px', sm: '30px' }}
+            lineHeight="1"
+            textTransform="uppercase"
+            letterSpacing="0.01em"
+            flexShrink="0"
           >
-            <RouterLink to="/">
-              {/* The course's mark: three lamps, one of each signal. On a phone the name
-                  alone, as the chat toggle leaves the bar no room for both. */}
-              <Flex as="span" gap="3px" aria-hidden="true" display={{ base: 'none', sm: 'flex' }}>
-                <Lamp tone="red" size="8px" />
-                <Lamp tone="amber" size="8px" />
-                <Lamp tone="green" size="8px" />
-              </Flex>
-              {t('app.name')}
-            </RouterLink>
-          </Link>
-        </Text>
-        {user.roles.includes('SUPPORT') && (
+            <Link
+              asChild
+              color="fg"
+              gap="10px"
+              borderRadius="control"
+              _hover={{ textDecoration: 'none' }}
+              _focusVisible={{ outline: '2px solid', outlineColor: 'accent.focusRing' }}
+            >
+              <RouterLink to="/">
+                {/* The course's mark: three lamps, one of each signal. */}
+                <Flex as="span" gap="3px" aria-hidden="true">
+                  <Lamp tone="red" size="8px" />
+                  <Lamp tone="amber" size="8px" />
+                  <Lamp tone="green" size="8px" />
+                </Flex>
+                {t('app.name')}
+              </RouterLink>
+            </Link>
+          </Text>
+          {!phone && <MainNav />}
           <Button
-            asChild
+            ref={chatToggle}
+            type="button"
             variant="outline"
+            // A size smaller on a phone, so the bar keeps its room for the account button.
             size={{ base: 'xs', sm: 'sm' }}
             flexShrink="0"
-            // Open, it stays pressed into its shadow like the chat toggle.
-            _currentPage={{ bg: 'bg.muted', transform: 'translate(3px, 3px)', boxShadow: 'none' }}
+            ms="auto"
+            // Open, it stays pressed into its shadow, a switch latched on.
+            _expanded={{ bg: 'bg.muted', transform: 'translate(3px, 3px)', boxShadow: 'none' }}
+            aria-expanded={chatOpen}
+            aria-controls={CHAT_PANEL_ID}
+            aria-keyshortcuts={CHAT_SHORTCUT.keys}
+            onClick={() => setChatOpen((open) => !open)}
           >
-            <RouterLink to="/settings" aria-current={onSettings ? 'page' : undefined}>
-              {tChat('settings.link')}
-            </RouterLink>
+            {tChat('toggle')}
+            {/* For the eye, from `lg` where the header has room; `aria-keyshortcuts` says it to a screen reader. */}
+            <Text
+              as="kbd"
+              aria-hidden="true"
+              display={{ base: 'none', lg: 'inline' }}
+              fontFamily="inherit"
+              fontSize="12px"
+              fontWeight="normal"
+              color="fg.muted"
+            >
+              {CHAT_SHORTCUT.label}
+            </Text>
           </Button>
-        )}
-        <Button
-          ref={chatToggle}
-          type="button"
-          variant="outline"
-          // A size smaller on a phone, so the wordmark keeps its room beside the chat toggle.
-          size={{ base: 'xs', sm: 'sm' }}
-          flexShrink="0"
-          // Open, it stays pressed into its shadow, a switch latched on.
-          _expanded={{ bg: 'bg.muted', transform: 'translate(3px, 3px)', boxShadow: 'none' }}
-          aria-expanded={chatOpen}
-          aria-controls={CHAT_PANEL_ID}
-          onClick={() => setChatOpen((open) => !open)}
-        >
-          {tChat('toggle')}
-        </Button>
-        <Box flexShrink="0">
-          <LanguageSelector onLanguageChange={(language) => changeLanguage.mutate(language)} />
-        </Box>
-        {/* On a phone who is signed in takes its own line under the bar, without the email. */}
-        <Flex
-          order={{ base: 1, sm: 0 }}
-          flexBasis={{ base: '100%', sm: 'auto' }}
-          direction={{ base: 'row', sm: 'column' }}
-          align={{ base: 'center', sm: 'flex-end' }}
-          gap={{ base: '8px', sm: '0' }}
-          textAlign={{ base: 'left', sm: 'right' }}
-          fontSize="14px"
-          minW="0"
-        >
-          <Box minW="0" truncate>
-            {user.displayName}
-            {user.roles.map((role) => (
-              <Box as="span" key={role} ms="8px">
-                <Chip tone="ink">
-                  {/* A role newer than this bundle shows its raw code, not a wrong label. */}
-                  {ROLE_LABEL_KEYS[role] ? t(ROLE_LABEL_KEYS[role]) : role}
-                </Chip>
+          {wide ? (
+            <>
+              {support && (
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  flexShrink="0"
+                  // Open, it stays pressed into its shadow like the chat toggle.
+                  _currentPage={{
+                    bg: 'bg.muted',
+                    transform: 'translate(3px, 3px)',
+                    boxShadow: 'none',
+                  }}
+                >
+                  <RouterLink to="/settings" aria-current={onSettings ? 'page' : undefined}>
+                    {tChat('settings.link')}
+                  </RouterLink>
+                </Button>
+              )}
+              <Box flexShrink="0">
+                <LanguageSelector onLanguageChange={onLanguageChange} />
               </Box>
-            ))}
-          </Box>
-          <Text as="small" display={{ base: 'none', sm: 'block' }} color="fg.muted" fontSize="12px">
-            {user.email}
-          </Text>
-          <CallerAffiliation id={user.id} roles={user.roles} />
+              <AccountSummary user={user} align="end" />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                flexShrink="0"
+                disabled={logout.isPending}
+                onClick={onLogout}
+              >
+                {t('shell.logout')}
+              </Button>
+            </>
+          ) : (
+            <AccountMenu
+              user={user}
+              settings={support ? { current: onSettings } : undefined}
+              onLanguageChange={onLanguageChange}
+              onLogout={onLogout}
+              logoutPending={logout.isPending}
+              logoutError={logoutError}
+            />
+          )}
         </Flex>
-        <Button
-          type="button"
-          variant="outline"
-          size={{ base: 'xs', sm: 'sm' }}
-          disabled={logout.isPending}
-          onClick={onLogout}
-        >
-          {t('shell.logout')}
-        </Button>
-      </Flex>
+        {wide && <ProblemText error={logoutError} />}
+        {/* On a phone the navigation takes its own row, after the bar in the DOM as on screen. */}
+        {phone && <MainNav fill />}
+      </Box>
       <Flex flex="1" minH="0" position="relative">
         <ChatPanel open={chatOpen} onClose={closeChat} onFollowLink={followChatLink} />
         {/* Positioned, so absolutely placed content (a visually hidden header) scrolls with it rather than stretching the page. */}
@@ -224,6 +257,7 @@ export function AppShell() {
           flex="1"
           minW="0"
           overflowY="auto"
+          scrollbarGutter="stable"
           position="relative"
           // Focus lands here after a chat link opens a page; the region itself is not a control.
           _focus={{ outline: 'none' }}
@@ -239,6 +273,79 @@ export function AppShell() {
           </Box>
         </Box>
       </Flex>
+    </Flex>
+  )
+}
+
+/**
+ * The app's two sections as tabs: tickets (the list, a ticket, a new ticket)
+ * and the knowledge base. A section's own pages keep its tab current. On a
+ * phone (`fill`) the tabs share the row's width.
+ */
+function MainNav(props: { fill?: boolean }) {
+  const { t } = useTranslation('common')
+  const { t: tKnowledge } = useTranslation('knowledge')
+  const { pathname } = useLocation()
+  const sections = [
+    {
+      to: '/',
+      label: t('tickets.title'),
+      current: pathname === '/' || pathname.startsWith('/tickets/'),
+    },
+    {
+      to: '/knowledge',
+      label: tKnowledge('nav'),
+      current: pathname === '/knowledge' || pathname.startsWith('/knowledge/'),
+    },
+  ]
+  return (
+    // The tabs reach down to the header's bottom edge (on a wide header through
+    // its padding as well), so the current one's bar stands on that edge
+    // whatever height the header takes.
+    <Flex
+      as="nav"
+      aria-label={t('shell.navigation')}
+      flexShrink="0"
+      alignSelf="stretch"
+      gap="4px"
+      mt={props.fill ? '4px' : '-12px'}
+      mb={props.fill ? '-4px' : '-12px'}
+    >
+      {sections.map((section) => (
+        <Flex
+          key={section.to}
+          align="center"
+          position="relative"
+          flex={props.fill ? '1' : undefined}
+          // The current tab is told by structure, not by a fill that washes out
+          // on a projector: a 2px Ink bar under its label, over the header's edge.
+          css={{
+            '&:has([aria-current="page"])::after': {
+              content: '""',
+              position: 'absolute',
+              insetX: '16px',
+              bottom: '-1px',
+              h: '2px',
+              bg: 'fg',
+            },
+          }}
+        >
+          <Button
+            asChild
+            variant="ghost"
+            flex="1"
+            color="fg.muted"
+            borderRadius="control"
+            fontSize="14px"
+            fontWeight="semibold"
+            _currentPage={{ color: 'fg' }}
+          >
+            <RouterLink to={section.to} aria-current={section.current ? 'page' : undefined}>
+              {section.label}
+            </RouterLink>
+          </Button>
+        </Flex>
+      ))}
     </Flex>
   )
 }

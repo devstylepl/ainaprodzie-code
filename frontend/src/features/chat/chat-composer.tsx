@@ -10,12 +10,16 @@ const MAX_LENGTH = 2000
  * The question box at the foot of the panel. It stays enabled while an answer
  * streams, so the next question can be typed, but sending waits; Stop takes
  * Send's slot at the same width, so neither the box nor the button moves.
+ * Send waits for a question too, and ArrowUp in an empty box brings back the
+ * last one asked, to ask again or to change.
  */
 export function ChatComposer({
   streaming,
   onSend,
   onStop,
   inputRef,
+  inputId,
+  lastQuestion,
   context,
   placeholder,
 }: {
@@ -23,6 +27,8 @@ export function ChatComposer({
   onSend: (question: string) => void
   onStop: () => void
   inputRef: Ref<HTMLTextAreaElement>
+  inputId: string
+  lastQuestion: string | undefined
   /** What the next question is about, drawn above the box. */
   context: ReactNode
   placeholder: string
@@ -38,11 +44,16 @@ export function ChatComposer({
     setText('')
   }
 
-  // Enter sends and Shift+Enter starts a new line, as in other chats.
+  // Enter sends and Shift+Enter starts a new line, as in other chats; ArrowUp
+  // recalls the last question only into an empty box, where it moves nothing.
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+    if (event.nativeEvent.isComposing) return
+    if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
       event.currentTarget.form?.requestSubmit()
+    } else if (event.key === 'ArrowUp' && text === '' && lastQuestion !== undefined) {
+      event.preventDefault()
+      setText(lastQuestion)
     }
   }
 
@@ -62,6 +73,8 @@ export function ChatComposer({
       <Flex gap="8px" align="flex-end">
         <FieldTextarea
           ref={inputRef}
+          id={inputId}
+          name="question"
           aria-label={t('composer.label')}
           placeholder={placeholder}
           value={text}
@@ -79,7 +92,7 @@ export function ChatComposer({
             {t('composer.stop')}
           </Button>
         ) : (
-          <Button type="submit" colorPalette="accent" {...SLOT}>
+          <Button type="submit" colorPalette="accent" disabled={text.trim() === ''} {...SLOT}>
             {t('composer.send')}
           </Button>
         )}

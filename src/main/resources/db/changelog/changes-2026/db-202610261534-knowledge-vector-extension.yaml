@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: db-202610261534-knowledge-vector-extension
+      author: retrofit
+      context: schema
+      comment: >-
+        pgvector, for the knowledge base's embeddings (knowledge ADR 0002). The database runs the pgvector/pgvector
+        image, which ships the extension.
+      changes:
+        - sql:
+            sql: CREATE EXTENSION IF NOT EXISTS vector;
+      rollback:
+        - sql:
+            sql: DROP EXTENSION IF EXISTS vector;

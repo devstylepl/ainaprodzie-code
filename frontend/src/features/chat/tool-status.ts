@@ -133,6 +133,13 @@ export function toolStatus(call: ToolCall, labels: Labels): ToolStep {
             : t('tools.getTicket', { reference }),
       }
     }
+    case 'searchKnowledge': {
+      const query = text(call.arguments.query)
+      return {
+        action: t('tools.searchKnowledge'),
+        detail: query === undefined ? undefined : t('tools.query', { query }),
+      }
+    }
     default:
       return writeStatus(call, labels) ?? { action: t('tools.unknown') }
   }

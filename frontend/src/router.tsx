@@ -3,6 +3,8 @@ import { AppShell } from './components/ui/app-shell.tsx'
 import { RouteArrival } from './components/ui/route-arrival.tsx'
 import { RouteError } from './components/ui/route-error.tsx'
 import { HomePage } from './features/home/home-page.tsx'
+import { ArticlePage } from './features/knowledge/article-page.tsx'
+import { KnowledgePage } from './features/knowledge/knowledge-page.tsx'
 import { LoginPage } from './features/auth/login-page.tsx'
 import { SessionGate } from './features/auth/session-gate.tsx'
 import { SettingsRoute } from './features/chat/settings-page.tsx'
@@ -30,6 +32,8 @@ export const routes: RouteObject[] = [
               { index: true, element: <HomePage /> },
               { path: '/tickets/new', element: <NewTicketPage /> },
               { path: '/tickets/:reference', element: <TicketPage /> },
+              { path: '/knowledge', element: <KnowledgePage /> },
+              { path: '/knowledge/:id', element: <ArticlePage /> },
               {
                 path: '/settings',
                 element: <SettingsRoute />,

@@ -26,6 +26,8 @@ import { ProblemText } from '../../components/ui/problem-text.tsx'
 import { Redirect } from '../../components/ui/route-arrival.tsx'
 import { activeLanguage } from '../../i18n/index.ts'
 import { useSession } from '../auth/use-auth.ts'
+import { KnowledgeBack } from '../knowledge/knowledge-back.tsx'
+import { KnowledgeSearchLink } from '../knowledge/knowledge-search-link.tsx'
 import { useTeams } from '../organization/use-organization.ts'
 import { CloseTicketDialog } from './close-ticket-dialog.tsx'
 import { CommentComposer } from './comment-composer.tsx'
@@ -87,11 +89,13 @@ export function TicketPage() {
   const origin = useLocation().state as unknown
   const search = listSearch(origin)
 
-  const back = (
+  const allTickets = (
     <Button asChild variant="outline">
       <RouterLink to={search ? `/?${search}` : '/'}>{t('tickets.details.back')}</RouterLink>
     </Button>
   )
+  // A ticket a knowledge search found leads back to that search instead.
+  const back = <KnowledgeBack reference={reference} fallback={allTickets} />
 
   if (ticket.isPending) {
     return (
@@ -270,7 +274,14 @@ function TicketView(props: { ticket: TicketDetails; back: ReactNode }) {
               <Resolution ticket={props.ticket} />
             )}
             <Panel>
-              <PanelHead title={t('tickets.details.conversation')} />
+              <PanelHead
+                title={t('tickets.details.conversation')}
+                action={
+                  isSupport && (
+                    <KnowledgeSearchLink reference={summary.reference} title={summary.title} />
+                  )
+                }
+              />
               <Conversation ticket={props.ticket} />
               <CommentComposer
                 reference={summary.reference}

@@ -1,4 +1,4 @@
-package app.retrofit.chat;
+package app.retrofit.personaldata;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -13,21 +13,21 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/// What Presidio's analyzer, a model of its own, finds in the texts of the app's spans, and what its anonymizer leaves
-/// of them (chat ADR 0007), with the images of compose.yaml. It runs with the evaluations (chat ADR 0003), though no
-/// chat model takes part.
+/// What Presidio's analyzer, a model of its own, finds in the texts of the app's spans and in the texts the knowledge
+/// base embeds, and what its anonymizer leaves of them (chat ADR 0007, knowledge ADR 0004), with the images of
+/// compose.yaml. It runs with the evaluations (chat ADR 0003), though no chat model takes part.
 @Tag("eval")
 @Testcontainers
 class PresidioMaskerEval {
 
 	@Container
-	static final GenericContainer<?> ANALYZER = ChatEvalConfiguration.presidioAnalyzer();
+	static final GenericContainer<?> ANALYZER = PresidioContainers.analyzer();
 
 	@Container
-	static final GenericContainer<?> ANONYMIZER = ChatEvalConfiguration
-			.presidio(ChatEvalConfiguration.PRESIDIO_ANONYMIZER_IMAGE);
+	static final GenericContainer<?> ANONYMIZER = PresidioContainers.anonymizer();
 
-	private final PresidioMasker presidio = new PresidioMasker(url(ANALYZER), url(ANONYMIZER),
+	private final PresidioMasker presidio = new PresidioMasker(URI.create(PresidioContainers.url(ANALYZER)),
+			URI.create(PresidioContainers.url(ANONYMIZER)),
 			PresidioRequests.read(new ClassPathResource("presidio/requests.yaml")), JsonMapper.builder().build());
 
 	/// Presidio took `RET-1047` for a person here, so a span showed `<PERSON>` for a reference.
@@ -68,10 +68,6 @@ class PresidioMaskerEval {
 		var text = "For the direct debit mandate the bank needs the signatory: Irene Walsh, PESEL 85071801246";
 
 		assertThat(presidio.mask(text)).endsWith("PESEL <PL_PESEL>");
-	}
-
-	private static URI url(GenericContainer<?> container) {
-		return URI.create(ChatEvalConfiguration.url(container, ChatEvalConfiguration.PRESIDIO_PORT));
 	}
 
 }

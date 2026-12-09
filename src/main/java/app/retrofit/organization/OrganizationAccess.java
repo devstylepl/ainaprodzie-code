@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 ///
 /// Public because the chat resolves organization and team names through [#visibleTo(Caller)] and
 /// [#teamsVisibleTo(Caller)], and the people through [#peopleVisibleTo(Caller)], from outside this package, for the
-/// caller its question looked up.
+/// caller its question looked up, and the knowledge base's import the organizations its articles name through [#all()].
 @Service
 public class OrganizationAccess {
 
@@ -21,6 +21,12 @@ public class OrganizationAccess {
 	OrganizationAccess(JdbcOrganizationRepository organizations, JdbcTeamRepository teams) {
 		this.organizations = organizations;
 		this.teams = teams;
+	}
+
+	/// Every organization, by name, with no caller: a system read for the knowledge base's import, which runs without
+	/// a session (knowledge ADR 0001).
+	public List<Organization> all() {
+		return organizations.findAll();
 	}
 
 	public List<Organization> visibleTo(Caller caller) {

@@ -37,7 +37,16 @@ function confirmation(
 }
 
 function turn(id: number, confirmations: Confirmation[]): Turn {
-  return { id, question: '', tools: [], tickets: [], confirmations, answer: '', status: 'answered' }
+  return {
+    id,
+    question: '',
+    tools: [],
+    tickets: [],
+    sources: [],
+    confirmations,
+    answer: '',
+    status: 'answered',
+  }
 }
 
 /**

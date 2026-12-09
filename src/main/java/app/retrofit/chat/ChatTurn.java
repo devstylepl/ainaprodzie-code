@@ -18,6 +18,7 @@ import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.metadata.ToolMetadata;
 
+import app.retrofit.knowledge.KnowledgeResult;
 import app.retrofit.organization.Caller;
 import app.retrofit.ticket.TicketSummary;
 import reactor.core.publisher.Sinks;
@@ -26,8 +27,9 @@ import tools.jackson.databind.json.JsonMapper;
 /// One question's turn, as its tools and [ToolCallEventsAdvisor] see it: the signed-in user the tools act as, looked
 /// up once when the question arrived and never named by the model (chat ADR 0002), the conversation with its
 /// placeholders (chat ADR 0009) and proposed actions (chat ADR 0012), and the events the user reads beside the answer
-/// (chat ADR 0004, 0010). Its id tells the proposed actions of this turn from those of earlier ones. [ChatService]
-/// creates it and puts it into the tool context, where the advisor finds it too, through the request's options.
+/// (chat ADR 0004, 0010, knowledge ADR 0005). Its id tells the proposed actions of this turn from those of earlier
+/// ones. [ChatService] creates it and puts it into the tool context, where the advisor finds it too, through the
+/// request's options.
 ///
 /// Every text crosses between the model and the people's names here: [#forModel(String)] for what the model reads,
 /// the question and the tool results, and [#fromModel] for what it wrote, which the user reads. Whether a person
@@ -36,7 +38,8 @@ import tools.jackson.databind.json.JsonMapper;
 ///
 /// It numbers the tool calls (chat ADR 0010): each tool built by [#tool] counts its call before it runs, and Spring
 /// AI runs the calls in the order the advisor reports them, so a call's number is the position of its `tool` event,
-/// and a tool sends the tickets it returned under the number of the call that is running.
+/// and a tool sends the tickets and the sources it returned under the number of the call that is running. The sources
+/// are numbered through the whole turn, from 1, so a citation names one source even when the model searched twice.
 ///
 /// It adds up what its model calls cost against the turn budget (chat ADR 0023): [TurnBudgetAdvisor] reports each
 /// call's cost and ends the turn once [#budgetSpent], and the turn's span carries both numbers.
@@ -59,6 +62,8 @@ final class ChatTurn {
 	private final Sinks.Many<ChatEvent> events;
 
 	private final AtomicInteger calls = new AtomicInteger();
+
+	private final AtomicInteger sources = new AtomicInteger();
 
 	private final BigDecimal budget;
 
@@ -176,6 +181,13 @@ final class ChatTurn {
 	/// The tickets the running tool call returned.
 	void tickets(List<TicketSummary> tickets, @Nullable TicketListQuery query) {
 		send(new ChatEvent.Tickets(calls.get() - 1, tickets, query));
+	}
+
+	/// Sends `found` and returns the number of its first source; the others follow in order.
+	int sources(List<KnowledgeResult> found) {
+		var first = sources.getAndAdd(found.size()) + 1;
+		send(new ChatEvent.Sources(calls.get() - 1, first, found));
+		return first;
 	}
 
 	/// Proposes `action`, which `write` performs once the user confirms it, and shows it to the user (chat ADR 0012).

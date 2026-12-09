@@ -17,6 +17,26 @@
         ],
         "type" : "object"
       },
+      "ArticleSection" : {
+        "properties" : {
+          "headings" : {
+            "description" : "The headings above the section, outermost first, such as [\"Changing the plan\", \"Downgrading\"]; empty for the introduction",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "text" : {
+            "description" : "In Markdown",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "headings",
+          "text"
+        ],
+        "type" : "object"
+      },
       "ChatConfirmationEvent" : {
         "properties" : {
           "action" : {
@@ -102,6 +122,7 @@
             "done" : "#/components/schemas/ChatDoneEvent",
             "error" : "#/components/schemas/ChatErrorEvent",
             "reasoning" : "#/components/schemas/ChatReasoningEvent",
+            "sources" : "#/components/schemas/ChatSourcesEvent",
             "ticketChanged" : "#/components/schemas/ChatTicketChangedEvent",
             "tickets" : "#/components/schemas/ChatTicketsEvent",
             "token" : "#/components/schemas/ChatTokenEvent",
@@ -122,6 +143,9 @@
           },
           {
             "$ref" : "#/components/schemas/ChatTicketsEvent"
+          },
+          {
+            "$ref" : "#/components/schemas/ChatSourcesEvent"
           },
           {
             "$ref" : "#/components/schemas/ChatTokenEvent"
@@ -268,6 +292,40 @@
             "type" : "string"
           }
         },
+        "type" : "object"
+      },
+      "ChatSourcesEvent" : {
+        "properties" : {
+          "firstNumber" : {
+            "description" : "The number the answer cites the first source by; the others follow in order. Counts from 1 through the turn's searches",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sources" : {
+            "description" : "Nearest first",
+            "items" : {
+              "$ref" : "#/components/schemas/KnowledgeResult"
+            },
+            "type" : "array"
+          },
+          "toolCall" : {
+            "description" : "Counts from 0",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "type" : {
+            "enum" : [
+              "sources"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "firstNumber",
+          "sources",
+          "toolCall",
+          "type"
+        ],
         "type" : "object"
       },
       "ChatTicketChangedEvent" : {
@@ -571,6 +629,148 @@
           "all",
           "raisedByMe",
           "waitingForCustomer"
+        ],
+        "type" : "object"
+      },
+      "KnowledgeArticle" : {
+        "properties" : {
+          "collection" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "organizationId" : {
+            "description" : "Set exactly when the visibility is ORGANIZATION",
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "sections" : {
+            "description" : "In order; a long section comes as consecutive sections under one heading",
+            "items" : {
+              "$ref" : "#/components/schemas/ArticleSection"
+            },
+            "type" : "array"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "updatedOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "visibility" : {
+            "enum" : [
+              "PUBLIC",
+              "INTERNAL",
+              "ORGANIZATION"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "collection",
+          "id",
+          "organizationId",
+          "sections",
+          "title",
+          "updatedOn",
+          "visibility"
+        ],
+        "type" : "object"
+      },
+      "KnowledgeResult" : {
+        "properties" : {
+          "chunkId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "collection" : {
+            "description" : "null for a ticket",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "headings" : {
+            "description" : "The headings above an article's section, outermost first, such as [\"Changing the plan\", \"Downgrading\"]; empty for an article's introduction and a ticket",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "kind" : {
+            "enum" : [
+              "ARTICLE",
+              "TICKET"
+            ],
+            "type" : "string"
+          },
+          "match" : {
+            "description" : "CLOSE within the search's close distance of the query, LOOSE beyond it",
+            "enum" : [
+              "CLOSE",
+              "LOOSE"
+            ],
+            "type" : "string"
+          },
+          "organizationId" : {
+            "description" : "Set exactly when the visibility is ORGANIZATION",
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "resolution" : {
+            "description" : "A ticket's resolution, in Markdown; set exactly when the kind is TICKET",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "sourceId" : {
+            "description" : "An article's id, or a ticket's reference number",
+            "example" : "billing-and-plans",
+            "type" : "string"
+          },
+          "text" : {
+            "description" : "The chunk's text, in Markdown: a section of an article, a ticket's description",
+            "type" : "string"
+          },
+          "title" : {
+            "description" : "The article's title or the ticket's title",
+            "type" : "string"
+          },
+          "updatedOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "visibility" : {
+            "enum" : [
+              "PUBLIC",
+              "INTERNAL",
+              "ORGANIZATION"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "chunkId",
+          "collection",
+          "headings",
+          "kind",
+          "match",
+          "organizationId",
+          "resolution",
+          "sourceId",
+          "text",
+          "title",
+          "updatedOn",
+          "visibility"
         ],
         "type" : "object"
       },
@@ -2135,6 +2335,121 @@
         ]
       }
     },
+    "/api/knowledge/articles/{id}" : {
+      "get" : {
+        "operationId" : "getArticle",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/KnowledgeArticle"
+                }
+              }
+            },
+            "description" : "The article"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Problem type slug: auth/unauthenticated"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Problem type slug: knowledge/article-not-found (identical body for an unknown id and for an article the user may not read)"
+          }
+        },
+        "summary" : "One article the signed-in user may read",
+        "tags" : [
+          "knowledge"
+        ]
+      }
+    },
+    "/api/knowledge/search" : {
+      "get" : {
+        "operationId" : "searchKnowledge",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "query",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/KnowledgeResult"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "The chunks, possibly none"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Problem type slug: auth/unauthenticated"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Problem type slug: validation (errors[].code field.required or field.too-long: over 1000 characters)"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Problem type slug: knowledge/unavailable (Presidio or the embedding model cannot be reached)"
+          }
+        },
+        "summary" : "The chunks nearest to a query that the signed-in user may read, nearest first: at most five, and none when nothing is close enough",
+        "tags" : [
+          "knowledge"
+        ]
+      }
+    },
     "/api/meta" : {
       "get" : {
         "operationId" : "meta",
@@ -3407,6 +3722,10 @@
     {
       "description" : "Support teams, visible to support staff only.",
       "name" : "teams"
+    },
+    {
+      "description" : "The knowledge base: articles and the resolutions of resolved and closed tickets. Support staff read all of it, a customer the public part and their organization's.",
+      "name" : "knowledge"
     },
     {
       "description" : "Public metadata about the retrofit service (no authentication).",

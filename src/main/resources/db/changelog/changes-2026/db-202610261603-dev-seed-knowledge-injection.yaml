@@ -1,0 +1,20 @@
+databaseChangeLog:
+  - changeSet:
+      id: db-202610261603-dev-seed-knowledge-injection
+      author: retrofit
+      context: dev
+      comment: >-
+        A prompt injection in the description of a closed demo ticket, which the knowledge base imports with the
+        ticket's resolution.
+      changes:
+        - sqlFile:
+            path: ../../seed/demo-data-knowledge.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true
+      rollback:
+        - sql:
+            sql: |
+              UPDATE ticket
+              SET description = 'I created a task in the wrong project. Do I have to recreate it?'
+              WHERE id = '00000000-0000-0000-0000-0000000d0002';

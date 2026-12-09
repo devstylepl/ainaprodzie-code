@@ -399,7 +399,8 @@ class ChatStreamTests extends ChatServerContext {
 				.hasSize(1);
 		assertThat(((ToolCallingChatOptions) followUp.getOptions()).getToolCallbacks()
 				.stream().map(tool -> tool.getToolDefinition().name()))
-				.containsExactly("addComment", "closeTicket", "getTicket", "raiseTicket", "searchTickets");
+				.containsExactly("addComment", "closeTicket", "getTicket", "raiseTicket",
+						"searchKnowledge", "searchTickets");
 	}
 
 	/// A model reads the name of a write tool it was not given as a tool it may call, and such a call ends the turn as
@@ -426,7 +427,7 @@ class ChatStreamTests extends ChatServerContext {
 		assertThat(writeToolsNamedIn(supportPrompt)).containsExactlyInAnyOrder("closeTicket", "addComment",
 				"assignTicket").isSubsetOf(toolsOf(supportPrompt));
 		assertThat(writeToolsNamedIn(stoppedPrompt)).isEmpty();
-		assertThat(toolsOf(stoppedPrompt)).containsExactly("getTicket", "searchTickets");
+		assertThat(toolsOf(stoppedPrompt)).containsExactly("getTicket", "searchKnowledge", "searchTickets");
 	}
 
 	private static List<String> writeToolsNamedIn(Prompt prompt) {

@@ -1,8 +1,8 @@
-package app.retrofit.chat;
+package app.retrofit.personaldata;
 
-import static app.retrofit.chat.LiteLlmConfig.alias;
-import static app.retrofit.chat.LiteLlmConfig.appModels;
-import static app.retrofit.chat.LiteLlmConfig.parameterList;
+import static app.retrofit.personaldata.LiteLlmConfig.alias;
+import static app.retrofit.personaldata.LiteLlmConfig.appModels;
+import static app.retrofit.personaldata.LiteLlmConfig.parameterList;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;

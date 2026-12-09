@@ -29,9 +29,9 @@ class ChatContractTests extends ChatServerContext {
 		assertThat(event.get("oneOf").valueStream().map(ref -> ref.get("$ref").asString())).containsExactly(
 				"#/components/schemas/ChatReasoningEvent", "#/components/schemas/ChatToolCallStartedEvent",
 				"#/components/schemas/ChatToolCallEvent", "#/components/schemas/ChatTicketsEvent",
-				"#/components/schemas/ChatTokenEvent", "#/components/schemas/ChatDoneEvent",
-				"#/components/schemas/ChatErrorEvent", "#/components/schemas/ChatTicketChangedEvent",
-				"#/components/schemas/ChatConfirmationEvent");
+				"#/components/schemas/ChatSourcesEvent", "#/components/schemas/ChatTokenEvent",
+				"#/components/schemas/ChatDoneEvent", "#/components/schemas/ChatErrorEvent",
+				"#/components/schemas/ChatTicketChangedEvent", "#/components/schemas/ChatConfirmationEvent");
 		assertThat(event.get("discriminator").get("propertyName").asString()).isEqualTo("type");
 		assertThat(event.get("discriminator").get("mapping").get("error").asString())
 				.isEqualTo("#/components/schemas/ChatErrorEvent");
@@ -92,6 +92,20 @@ class ChatContractTests extends ChatServerContext {
 				.containsExactly("{\"$ref\":\"#/components/schemas/ChatTicketListQuery\"}", "{\"type\":\"null\"}");
 		assertThat(tickets.get("required").valueStream().map(JsonNode::asString))
 				.contains("type", "toolCall", "tickets", "query");
+	}
+
+	/// The sources beside an answer are the knowledge pages' own results (knowledge ADR 0005).
+	@Test
+	void theSourcesEventCarriesKnowledgeResultsNumberedFromItsFirstNumber() {
+		var schemas = apiDoc().get("components").get("schemas");
+		var sources = schemas.get("ChatSourcesEvent");
+
+		assertThat(schemas.get("ChatEvent").get("discriminator").get("mapping").get("sources").asString())
+				.isEqualTo("#/components/schemas/ChatSourcesEvent");
+		assertThat(sources.get("properties").get("sources").get("items").get("$ref").asString())
+				.isEqualTo("#/components/schemas/KnowledgeResult");
+		assertThat(sources.get("required").valueStream().map(JsonNode::asString))
+				.contains("type", "toolCall", "firstNumber", "sources");
 	}
 
 	/// The card always gets the ticket's title and status, and a comment its organization, read by the tool (chat ADR

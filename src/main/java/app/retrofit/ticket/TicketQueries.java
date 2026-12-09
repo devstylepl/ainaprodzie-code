@@ -30,7 +30,8 @@ import app.retrofit.organization.CallerLookup;
 /// enforced here and nowhere else.
 ///
 /// Public because the chat's tools call [#list(Caller, TicketFilter, TicketPageRequest)] and
-/// [#find(Caller, String)] from outside this package, always for the signed-in user its question looked up.
+/// [#find(Caller, String)] from outside this package, always for the signed-in user its question looked up, and the
+/// knowledge base's import calls [#resolvedTickets()].
 @Service
 @Transactional(readOnly = true)
 public class TicketQueries {
@@ -245,6 +246,22 @@ public class TicketQueries {
 							comments(row.id(), caller), history(row.id(), caller), links(row.id(), caller),
 							policy.allowedActions(), policy.nextStatuses(), policy.fieldsEditable(), policy.refusals());
 				});
+	}
+
+	/// Every organization's resolved and closed tickets that carry a resolution, read for no caller: the knowledge base
+	/// imports them and enforces each one's organization in its own search (knowledge ADR 0001). All of them on every
+	/// call, so the import also notices a ticket that is no longer among them, reopened or cleared of its resolution.
+	public List<ResolvedTicket> resolvedTickets() {
+		return jdbc.sql("""
+				SELECT t.number, t.organization_id, t.title, t.description, t.resolution, t.updated_at
+				FROM ticket t
+				WHERE t.status IN ('RESOLVED', 'CLOSED') AND t.resolution IS NOT NULL
+				ORDER BY t.number
+				""")
+				.query((rs, rowNum) -> new ResolvedTicket(new TicketReference(rs.getLong("number")).toString(),
+						rs.getObject("organization_id", UUID.class), rs.getString("title"), rs.getString("description"),
+						rs.getString("resolution"), instant(rs, "updated_at")))
+				.list();
 	}
 
 	/// What a write decides on, or empty when there is no such ticket or the caller may not see it. `lock` holds the

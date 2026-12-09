@@ -1,0 +1,74 @@
+{
+  "nav": "Baza wiedzy",
+  "title": "Baza wiedzy",
+  "intro": {
+    "support": "Artykuły, zasady wsparcia i rozwiązania rozwiązanych zgłoszeń wszystkich organizacji.",
+    "customer": "Artykuły i rozwiązania rozwiązanych zgłoszeń Twojej organizacji."
+  },
+  "search": {
+    "label": "Szukaj w bazie wiedzy",
+    "placeholder": "Opisz problem",
+    "submit": "Szukaj"
+  },
+  "start": {
+    "title": "Opisz, czego potrzebujesz",
+    "body": "Wyszukiwarka znajdzie artykuły i rozwiązane zgłoszenia o tym samym znaczeniu, nawet jeśli używają innych słów."
+  },
+  "results": {
+    "count_one": "Znaleziono {{count}} źródło",
+    "count_few": "Znaleziono {{count}} źródła",
+    "count_many": "Znaleziono {{count}} źródeł",
+    "count_other": "Znaleziono {{count}} źródła",
+    "alsoMatched": "Pasują też:",
+    "resolution": "Rozwiązanie:",
+    "loose": {
+      "title": "Brak bliskiego dopasowania.",
+      "body": {
+        "support": "To najbliższe źródła, ale żadne z nich nie jest bliskie wyszukiwaniu: sprawdź, co mówi każde z nich, zanim na nim oprzesz odpowiedź.",
+        "customer": "To najbliższe źródła, ale żadne z nich nie jest bliskie Twojemu wyszukiwaniu."
+      }
+    }
+  },
+  "empty": {
+    "title": "Nie znaleziono nic istotnego",
+    "body": {
+      "support": "Żaden artykuł ani rozwiązane zgłoszenie nie jest wystarczająco bliskie „{{query}}”. Opisz cel klienta zamiast błędu, który zobaczył.",
+      "customer": "Żaden artykuł ani rozwiązane zgłoszenie nie jest wystarczająco bliskie „{{query}}”. Spróbuj innych słów albo utwórz zgłoszenie, a zespół wsparcia odpowie."
+    },
+    "clear": "Wyczyść wyszukiwanie",
+    "raiseTicket": "Utwórz zgłoszenie"
+  },
+  "unavailable": "Nie można teraz przeszukać bazy wiedzy. Spróbuj ponownie za chwilę.",
+  "kind": {
+    "TICKET": "Rozwiązanie zgłoszenia"
+  },
+  "visibility": {
+    "PUBLIC": "Publiczny",
+    "INTERNAL": "Wewnętrzny",
+    "ownOrganization": "Twoja organizacja",
+    "organization": "Organizacja"
+  },
+  "updated": "Zaktualizowano {{date}}",
+  "article": {
+    "back": "Baza wiedzy",
+    "notFoundTitle": "Nie znaleziono artykułu",
+    "notFoundBody": "Ten artykuł nie istnieje albo nie jest dla Ciebie widoczny.",
+    "backToResults": "Wróć do wyników",
+    "matched": "Pasuje do wyszukiwania",
+    "outline": "Na tej stronie"
+  },
+  "examples": {
+    "support": {
+      "escalation": "Kiedy eskalować zgłoszenie?",
+      "priority": "Jak ustalamy priorytet zgłoszenia?",
+      "sla": "Jaką pierwszą odpowiedź obiecuje SLA Acme Corp?"
+    },
+    "customer": {
+      "plan": "Jak zmienić plan?",
+      "sso": "Dlaczego nie mogę zalogować się przez single sign-on?",
+      "export": "Jak otworzyć eksport w Excelu?"
+    }
+  },
+  "ticketLink": "Znajdź podobne w bazie wiedzy",
+  "backToTicket": "Wróć do {{reference}}"
+}

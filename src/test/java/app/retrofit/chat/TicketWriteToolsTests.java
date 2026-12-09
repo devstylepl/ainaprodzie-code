@@ -388,9 +388,9 @@ class TicketWriteToolsTests extends ChatServerContext {
 		var supportTools = toolsSentWith(support);
 
 		assertThat(customerTools).containsExactly("addComment", "closeTicket", "getTicket", "raiseTicket",
-				"searchTickets");
+				"searchKnowledge", "searchTickets");
 		assertThat(supportTools).containsExactly("addComment", "assignTicket", "closeTicket", "getTicket",
-				"searchTickets");
+				"searchKnowledge", "searchTickets");
 	}
 
 	/// Each state of the switch has one sorted list of tools per role, so the requests' prefix changes once per flip
@@ -401,15 +401,15 @@ class TicketWriteToolsTests extends ChatServerContext {
 		var support = login(users.create(Role.SUPPORT));
 		storeActionsStopped(true);
 
-		assertThat(toolsSentWith(customer)).containsExactly("getTicket", "searchTickets");
-		assertThat(toolsSentWith(support)).containsExactly("getTicket", "searchTickets");
+		assertThat(toolsSentWith(customer)).containsExactly("getTicket", "searchKnowledge", "searchTickets");
+		assertThat(toolsSentWith(support)).containsExactly("getTicket", "searchKnowledge", "searchTickets");
 
 		storeActionsStopped(false);
 
 		assertThat(toolsSentWith(customer)).containsExactly("addComment", "closeTicket", "getTicket", "raiseTicket",
-				"searchTickets");
+				"searchKnowledge", "searchTickets");
 		assertThat(toolsSentWith(support)).containsExactly("addComment", "assignTicket", "closeTicket", "getTicket",
-				"searchTickets");
+				"searchKnowledge", "searchTickets");
 	}
 
 	/// A tool the model is not given is one no prompt injection can make it call: the chat runs only the tools of the

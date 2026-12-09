@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import chatEn from './en/chat.json'
 import commonEn from './en/common.json'
+import knowledgeEn from './en/knowledge.json'
 import chatPl from './pl/chat.json'
 import commonPl from './pl/common.json'
+import knowledgePl from './pl/knowledge.json'
 
 const flatten = (node: unknown, prefix = ''): Array<[string, unknown]> => {
   if (typeof node !== 'object' || node === null) return [[prefix, node]]
@@ -17,6 +19,7 @@ const PLURAL = /_(zero|one|two|few|many|other)$/
 const BUNDLES = [
   ['common', commonEn, commonPl],
   ['chat', chatEn, chatPl],
+  ['knowledge', knowledgeEn, knowledgePl],
 ] as const
 
 describe.each(BUNDLES)('%s translation bundles', (_namespace, en, pl) => {

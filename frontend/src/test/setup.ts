@@ -63,6 +63,19 @@ if (typeof Element.prototype.scrollIntoView !== 'function') {
   Element.prototype.scrollIntoView = () => {}
 }
 
+// Nor an `IntersectionObserver`: without layout nothing ever scrolls out of view, so it never reports.
+if (typeof window.IntersectionObserver !== 'function') {
+  class IntersectionObserverStub {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+    takeRecords() {
+      return []
+    }
+  }
+  ;(window as { IntersectionObserver?: unknown }).IntersectionObserver = IntersectionObserverStub
+}
+
 afterEach(async () => {
   cleanup()
   // A comment draft outlives its page in session storage, so one test's draft

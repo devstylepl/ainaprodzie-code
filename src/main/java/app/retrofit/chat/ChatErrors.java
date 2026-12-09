@@ -14,6 +14,8 @@ import com.openai.errors.OpenAIIoException;
 import com.openai.errors.OpenAIServiceException;
 import com.openai.errors.RateLimitException;
 
+import app.retrofit.personaldata.PersonalDataMasker;
+
 /// Maps what ended an answer early to the [ChatErrorCode] of its `error` event, the one place that knows the client's
 /// exceptions. A cause is looked for along the whole chain, because the client wraps it (a timeout inside an I/O
 /// error, everything inside a `CompletionException`).

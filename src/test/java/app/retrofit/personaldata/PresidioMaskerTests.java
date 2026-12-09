@@ -1,4 +1,4 @@
-package app.retrofit.chat;
+package app.retrofit.personaldata;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -23,8 +23,9 @@ import com.sun.net.httpserver.HttpServer;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/// [PresidioMasker] against a Presidio that records what it receives, and against one that accepts connections and
-/// never answers, as a hung gunicorn worker does. A working Presidio's answers are checked by [PresidioMaskerEval].
+/// [PresidioMasker] against a Presidio that records what it receives, against one that accepts connections and never
+/// answers, as a hung gunicorn worker does, and against one that answers with an error. A working Presidio's answers
+/// are checked by [PresidioMaskerEval].
 class PresidioMaskerTests {
 
 	private static final String REQUESTS = "presidio/requests.yaml";
@@ -68,6 +69,48 @@ class PresidioMaskerTests {
 			assertThatThrownBy(() -> presidio.mask("Mail jan.kowalski@acme.example"))
 					.isInstanceOf(PersonalDataMasker.MaskerNotAnswering.class);
 		}
+	}
+
+	/// The knowledge import logs the status (`FailureLine`), so the failure carries it.
+	@Test
+	void aPresidioThatRefusesFailsWithItsStatus() throws IOException {
+		var refusingPresidio = HttpServer.create(new InetSocketAddress(LOOPBACK, 0), 0);
+		refusingPresidio.createContext("/", exchange -> {
+			exchange.sendResponseHeaders(503, -1);
+			exchange.close();
+		});
+		refusingPresidio.start();
+		try {
+			var refusing = masker(URI.create("http://" + LOOPBACK.getHostAddress() + ":"
+					+ refusingPresidio.getAddress().getPort()));
+
+			assertThatThrownBy(() -> refusing.mask("Mail jan.kowalski@acme.example"))
+					.isInstanceOfSatisfying(PersonalDataMasker.MaskerAnswered.class,
+							answered -> assertThat(answered.status()).isEqualTo(503));
+		}
+		finally {
+			refusingPresidio.stop(0);
+		}
+	}
+
+	/// The knowledge base stores the version with every chunk (knowledge ADR 0004), so any change to the file, a
+	/// comment's included, gives a new one by itself. The digits are those of `sha256sum` over the same bytes.
+	@Test
+	void theVersionIsTheHashOfTheRequestsFile() {
+		var requests = new ByteArrayResource("""
+				release: 2.2.365
+				analyzer:
+				  language: en
+				anonymizer:
+				  anonymizers:
+				    DEFAULT:
+				      type: replace
+				""".getBytes(StandardCharsets.UTF_8), "presidio/requests.yaml");
+
+		PersonalDataMasker presidio = new PresidioMasker(URI.create("http://localhost"),
+				URI.create("http://localhost"), PresidioRequests.read(requests), JSON);
+
+		assertThat(presidio.version()).isEqualTo("presidio-1ea7a8cc4fa7");
 	}
 
 	@Test

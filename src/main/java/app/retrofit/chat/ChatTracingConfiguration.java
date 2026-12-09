@@ -1,19 +1,16 @@
 package app.retrofit.chat;
 
-import java.net.URI;
-
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.http.okhttp.OpenAiHttpClientBuilderCustomizer;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.micrometer.tracing.opentelemetry.autoconfigure.SpanExporters;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
-import org.springframework.core.io.Resource;
 import org.springframework.http.server.observation.ServerRequestObservationContext;
 
+import app.retrofit.personaldata.PersonalDataMasker;
 import io.micrometer.observation.ObservationPredicate;
 import io.micrometer.tracing.propagation.Propagator;
 import io.opentelemetry.sdk.trace.export.SpanExporter;
@@ -90,13 +87,6 @@ class ChatTracingConfiguration {
 			propagator.inject(modelCall, rewritten, Request.Builder::header);
 			return chain.proceed(rewritten.build());
 		});
-	}
-
-	@Bean
-	PresidioMasker presidioMasker(@Value("${retrofit.chat.presidio.analyzer-url}") URI analyzerUrl,
-			@Value("${retrofit.chat.presidio.anonymizer-url}") URI anonymizerUrl,
-			@Value("classpath:presidio/requests.yaml") Resource requests, JsonMapper json) {
-		return new PresidioMasker(analyzerUrl, anonymizerUrl, PresidioRequests.read(requests), json);
 	}
 
 	/// Replaces Spring Boot's list of exporters: every exporter, the OTLP one included, receives each batch only while
